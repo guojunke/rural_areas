@@ -19,9 +19,14 @@ venv/
 # Node
 node_modules/
 
+# Build / uploads
+target/
+uploads/
+
 # Logs
 *.log
 
 # Env / secrets
 .env
 .env.*
+!.env.example

@@ -1,0 +1,107 @@
+package com.ruralareas.vo;
+
+import java.util.List;
+
+/**
+ * 标段树节点，作为 2.2 /api/project/getBackendProjectIndex 里 ProjectTreeVo.tenderList 的元素。
+ *
+ * <p>字段与 2.3 的 TenderVo 一致，拆分两个类型是为了让树接口的返回结构在文档上更清晰；
+ * projectTypeList 取代 pc 拼写错误的 tanderProjectTypeList。
+ */
+public class TenderTreeVo {
+
+  private Long id;
+
+  private String tenderName;
+
+  private Long projectId;
+
+  /** 中标单位。 */
+  private String company;
+
+  private String leader;
+
+  private String phone;
+
+  private String standards;
+
+  private String title;
+
+  /** 该标段下的工程量。 */
+  private List<ProjectTypeVo> projectTypeList;
+
+  public TenderTreeVo() {
+  }
+
+  public Long getId() {
+    return id;
+  }
+
+  public void setId(Long id) {
+    this.id = id;
+  }
+
+  public String getTenderName() {
+    return tenderName;
+  }
+
+  public void setTenderName(String tenderName) {
+    this.tenderName = tenderName;
+  }
+
+  public Long getProjectId() {
+    return projectId;
+  }
+
+  public void setProjectId(Long projectId) {
+    this.projectId = projectId;
+  }
+
+  public String getCompany() {
+    return company;
+  }
+
+  public void setCompany(String company) {
+    this.company = company;
+  }
+
+  public String getLeader() {
+    return leader;
+  }
+
+  public void setLeader(String leader) {
+    this.leader = leader;
+  }
+
+  public String getPhone() {
+    return phone;
+  }
+
+  public void setPhone(String phone) {
+    this.phone = phone;
+  }
+
+  public String getStandards() {
+    return standards;
+  }
+
+  public void setStandards(String standards) {
+    this.standards = standards;
+  }
+
+  public String getTitle() {
+    return title;
+  }
+
+  public void setTitle(String title) {
+    this.title = title;
+  }
+
+  public List<ProjectTypeVo> getProjectTypeList() {
+    return projectTypeList;
+  }
+
+  public void setProjectTypeList(List<ProjectTypeVo> projectTypeList) {
+    this.projectTypeList = projectTypeList;
+  }
+}

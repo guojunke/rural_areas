@@ -200,7 +200,16 @@ public class WorkLogServiceImpl implements WorkLogService {
                 .or()
                 .eq("kind", WorkLogRoles.KIND_SUPERVISION).eq("reporter_id", user.userId()));
         } else if (roleId == WorkLogRoles.ROLE_OWNER || roleId == WorkLogRoles.ROLE_ADMIN) {
-            wrapper.eq("status", WorkLogRoles.STATUS_APPROVED);
+            // 与 checkVisible() 保持一致：已通过的全部可见，待审核仅本人可审核的类型可见
+            List<String> reviewKinds = WorkLogRoles.reviewKinds(roleId);
+            wrapper.and(item -> {
+                item.eq("status", WorkLogRoles.STATUS_APPROVED);
+                if (!reviewKinds.isEmpty()) {
+                    item.or(nested -> nested
+                        .eq("status", WorkLogRoles.STATUS_PENDING)
+                        .in("kind", reviewKinds));
+                }
+            });
         } else {
             throw new BizException("无权查看该日志");
         }

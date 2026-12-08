@@ -75,9 +75,12 @@ public class ProgressServiceImpl implements ProgressService {
     if (type != null && !type.isBlank() && !ProcessItemDict.isKnown(type)) {
       throw new BizException("未知工程类型");
     }
+    // 方法参数先于 eq() 调用求值：condition 为 false 时 type.trim() 仍会执行并抛 NPE。
+    // 先把 type 归一为 null，再决定是否把条件拼进 SQL。
+    String normalizedType = type == null || type.isBlank() ? null : type.trim().toUpperCase();
     List<ProjectType> types = projectTypeMapper.selectList(new QueryWrapper<ProjectType>()
         .eq("tender_id", tender.getId())
-        .eq(type != null && !type.isBlank(), "type", type.trim().toUpperCase())
+        .eq(normalizedType != null, "type", normalizedType)
         .orderByAsc("id"));
     if (types.isEmpty()) {
       return List.of();

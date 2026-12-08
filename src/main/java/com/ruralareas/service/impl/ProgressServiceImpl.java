@@ -1,6 +1,7 @@
 package com.ruralareas.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.ruralareas.common.BizException;
 import com.ruralareas.dto.ApiDtos.ProgressUpdateRequest;
 import com.ruralareas.dto.ApiDtos.ProgressValueRequest;
@@ -25,6 +26,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -75,9 +77,12 @@ public class ProgressServiceImpl implements ProgressService {
     if (type != null && !type.isBlank() && !ProcessItemDict.isKnown(type)) {
       throw new BizException("未知工程类型");
     }
+    // 先归一化再传给 eq：condition 为 false 时 MyBatis-Plus 仍会计算 value 实参，
+    // 直接写 type.trim() 会在 type 为 null（不选工程类型）时抛 NPE。
+    String typeCode = type == null || type.isBlank() ? null : type.trim().toUpperCase();
     List<ProjectType> types = projectTypeMapper.selectList(new QueryWrapper<ProjectType>()
         .eq("tender_id", tender.getId())
-        .eq(type != null && !type.isBlank(), "type", type.trim().toUpperCase())
+        .eq(typeCode != null, "type", typeCode)
         .orderByAsc("id"));
     if (types.isEmpty()) {
       return List.of();
@@ -148,24 +153,30 @@ public class ProgressServiceImpl implements ProgressService {
       validatePercent(dayNum);
       ProjectProcess entity = processMapper.selectOne(new QueryWrapper<ProjectProcess>()
           .eq("pro_type_id", type.getId()).eq("item_key", value.key()));
-      BigDecimal previousTotal = entity == null || entity.getTotalNum() == null
-          ? BigDecimal.ZERO : entity.getTotalNum();
-      BigDecimal totalNum = previousTotal.add(dayNum);
-      if (totalNum.compareTo(BigDecimal.valueOf(100)) > 0) {
-        throw new BizException("「" + dict.label() + "」昨日进度不能超过剩余进度");
-      }
       if (entity == null) {
-        entity = new ProjectProcess();
-        entity.setProTypeId(type.getId());
-        entity.setItemKey(value.key());
-      }
-      entity.setDayNum(dayNum);
-      entity.setTotalNum(totalNum);
-      entity.setUnit(dict.unit());
-      if (entity.getId() == null) {
-        processMapper.insert(entity);
+        ProjectProcess insert = new ProjectProcess();
+        insert.setProTypeId(type.getId());
+        insert.setItemKey(value.key());
+        insert.setDayNum(dayNum);
+        insert.setTotalNum(dayNum);
+        insert.setUnit(dict.unit());
+        try {
+          processMapper.insert(insert);
+        } catch (DuplicateKeyException ex) {
+          // 并发插入撞 uk_protype_item 唯一键：不重试，交由前端重新提交
+          throw new BizException("进度保存冲突，请重试");
+        }
       } else {
-        processMapper.updateById(entity);
+        // 数据库端原子累加，并把「累计不超过 100」放进更新条件，避免并发丢失更新
+        int rows = processMapper.update(null, new UpdateWrapper<ProjectProcess>()
+            .set("day_num", dayNum)
+            .set("unit", dict.unit())
+            .setSql("total_num = total_num + {0}", dayNum)
+            .eq("id", entity.getId())
+            .apply(true, "total_num + {0} <= 100", dayNum));
+        if (rows == 0) {
+          throw new BizException("「" + dict.label() + "」昨日进度不能超过剩余进度");
+        }
       }
     }
   }

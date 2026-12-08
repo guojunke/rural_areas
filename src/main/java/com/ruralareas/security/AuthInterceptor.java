@@ -6,6 +6,7 @@ import io.jsonwebtoken.Claims;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.Set;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 import com.ruralareas.entity.SysUser;
@@ -15,6 +16,11 @@ import com.ruralareas.service.SysUserService;
 public class AuthInterceptor implements HandlerInterceptor {
 
   public static final String TOKEN_HEADER = "token";
+
+  /** 使用 POST 但语义为查询的接口：监理只读时仍需放行。 */
+  private static final Set<String> READ_ONLY_POSTS = Set.of(
+      "/api/user/getPages",
+      "/api/user/getRole");
 
   private final JwtService jwtService;
   private final SysUserService userService;
@@ -50,9 +56,26 @@ public class AuthInterceptor implements HandlerInterceptor {
       writeUnauthorized(response);
       return false;
     }
-    CurrentUser.set(new CurrentUser.Principal(
-        userId, user.getUsername(), user.getRoleId(), user.getProjectId(), user.getTenderId()));
+    CurrentUser.Principal principal = new CurrentUser.Principal(
+        userId, user.getUsername(), user.getRoleId(), user.getProjectId(), user.getTenderId());
+    CurrentUser.set(principal);
+
+    // 监理（只读角色）：拦截所有写操作；GET 与查询类 POST 放行。
+    if (principal.isSupervisor() && isWriteRequest(request)) {
+      writeForbidden(response);
+      return false;
+    }
     return true;
+  }
+
+  /** GET/HEAD/OPTIONS 与查询类 POST 视为读，其余（POST/PUT/DELETE/PATCH）视为写。 */
+  private boolean isWriteRequest(HttpServletRequest request) {
+    String method = request.getMethod();
+    if ("GET".equalsIgnoreCase(method) || "HEAD".equalsIgnoreCase(method)
+        || "OPTIONS".equalsIgnoreCase(method)) {
+      return false;
+    }
+    return !READ_ONLY_POSTS.contains(request.getRequestURI());
   }
 
   @Override
@@ -61,10 +84,17 @@ public class AuthInterceptor implements HandlerInterceptor {
   }
 
   private void writeUnauthorized(HttpServletResponse response) throws Exception {
+    writeEnvelope(response, ApiResult.fail(ApiResult.UNAUTHORIZED, "登录状态已失效，请重新登录"));
+  }
+
+  private void writeForbidden(HttpServletResponse response) throws Exception {
+    writeEnvelope(response, ApiResult.fail("403", "当前角色为只读，无法修改数据"));
+  }
+
+  private void writeEnvelope(HttpServletResponse response, ApiResult<?> result) throws Exception {
     response.setStatus(HttpServletResponse.SC_OK);
     response.setCharacterEncoding(StandardCharsets.UTF_8.name());
     response.setContentType("application/json;charset=UTF-8");
-    response.getWriter().write(objectMapper.writeValueAsString(
-        ApiResult.fail(ApiResult.UNAUTHORIZED, "登录状态已失效，请重新登录")));
+    response.getWriter().write(objectMapper.writeValueAsString(result));
   }
 }

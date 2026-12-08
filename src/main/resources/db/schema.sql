@@ -71,7 +71,7 @@ CREATE TABLE IF NOT EXISTS `tender` (
   `leader`      VARCHAR(64)  DEFAULT NULL COMMENT '负责人',
   `phone`       VARCHAR(32)  DEFAULT NULL COMMENT '负责人电话',
   `standards`   VARCHAR(128) DEFAULT NULL,
-  `title`       VARCHAR(255) DEFAULT NULL,
+  `title`       VARCHAR(1024) DEFAULT NULL COMMENT '标段描述（对外 JSON 字段为 description）',
   `gmt_create`  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `gmt_modified` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   `is_deleted`  TINYINT  NOT NULL DEFAULT 0,
@@ -186,7 +186,7 @@ CREATE TABLE IF NOT EXISTS `tender_data` (
 CREATE TABLE IF NOT EXISTS `video` (
   `id`          BIGINT       NOT NULL AUTO_INCREMENT,
   `title`       VARCHAR(255) NOT NULL,
-  `type`        VARCHAR(64)  DEFAULT NULL COMMENT '施工技术及要求 / 现场视频及图片',
+  `type`        VARCHAR(64)  DEFAULT NULL COMMENT '是否app端渲染：是 / 否',
   `remark`      VARCHAR(512) DEFAULT NULL,
   `gmt_create`  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `gmt_modified` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -196,8 +196,22 @@ CREATE TABLE IF NOT EXISTS `video` (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '现场影音';
 
 -- ---------------------------------------------------------------------------
--- 附件：统一承载通知单/资料/影音/定位图标上传的文件
--- business_type: notice | tender_data | video | project_type_icon
+-- 规范政策文件：全局数据，不挂项目/标段；附件复用 file_attachment
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `policy_document` (
+  `id`          BIGINT       NOT NULL AUTO_INCREMENT,
+  `file_name`   VARCHAR(255) NOT NULL COMMENT '文件名称',
+  `type`        VARCHAR(64)  NOT NULL COMMENT '文件类型：标段规范/政策',
+  `gmt_create`  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `gmt_modified` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `is_deleted`  TINYINT  NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_policy_type` (`type`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '规范政策文件';
+
+-- ---------------------------------------------------------------------------
+-- 附件：统一承载通知单/资料/影音/规范政策文件/工程量图片上传的文件
+-- business_type: notice | tender_data | video | policy_document | project_type_icon | project_type_environment | project_type_drawing
 -- ---------------------------------------------------------------------------
 -- ---------------------------------------------------------------------------
 -- 通知单类型字典：pc 的 /notice/getAllNoticeType 返回字符串数组，前端再前置"全部"

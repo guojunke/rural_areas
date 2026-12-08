@@ -18,7 +18,7 @@ public class VideoVo {
 
   private String title;
 
-  /** 施工技术及要求 / 现场视频及图片。 */
+  /** 是否app端渲染：是 / 否（复用原 type 列）。 */
   private String type;
 
   private String remark;

@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 /**
  * 上传附件 file_attachment，统一承载通知单/标段资料/现场影音/定位图标。
  *
- * <p>businessType 取值：notice | tender_data | video | project_type_icon。
+ * <p>businessType 取值：notice | tender_data | video | policy_document | project_type_icon | project_type_environment | project_type_drawing。
  * 本表无 gmt_modified 与 is_deleted：附件不更新、不软删，删除随业务行清理。
  * fileName 是对外下载用的名字，storedPath 是相对 rural.upload.dir 的磁盘路径。
  */
@@ -25,8 +25,17 @@ public class FileAttachment {
   /** 业务类型：现场影音。 */
   public static final String BIZ_VIDEO = "video";
 
+  /** 业务类型：规范政策文件。 */
+  public static final String BIZ_POLICY_DOCUMENT = "policy_document";
+
   /** 业务类型：工程量定位图标。 */
   public static final String BIZ_PROJECT_TYPE_ICON = "project_type_icon";
+
+  /** 业务类型：工程量环境图片。 */
+  public static final String BIZ_PROJECT_TYPE_ENVIRONMENT = "project_type_environment";
+
+  /** 业务类型：工程量图纸图片。 */
+  public static final String BIZ_PROJECT_TYPE_DRAWING = "project_type_drawing";
 
   @TableId(type = IdType.AUTO)
   private Long id;

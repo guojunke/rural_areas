@@ -17,6 +17,7 @@ import com.ruralareas.mapper.ProjectMapper;
 import com.ruralareas.mapper.SysRoleMapper;
 import com.ruralareas.mapper.SysUserMapper;
 import com.ruralareas.mapper.TenderMapper;
+import com.ruralareas.security.CurrentUser;
 import com.ruralareas.security.JwtService;
 import com.ruralareas.service.SysUserService;
 import com.ruralareas.support.ScopeFilter;
@@ -87,6 +88,7 @@ public class SysUserServiceImpl implements SysUserService {
   @Override
   @Transactional
   public void create(UserCreateRequest request) {
+    requireSuperAdmin();
     validateBinding(request.roleId(), request.projectId(), request.tenderId());
     SysUser user = new SysUser();
     user.setUsername(request.username());
@@ -102,6 +104,7 @@ public class SysUserServiceImpl implements SysUserService {
   @Override
   @Transactional
   public void update(UserUpdateRequest request) {
+    requireSuperAdmin();
     SysUser user = require(request.id());
     validateBinding(request.roleId(), request.projectId(), request.tenderId());
     user.setUsername(request.username());
@@ -115,6 +118,7 @@ public class SysUserServiceImpl implements SysUserService {
   @Override
   @Transactional
   public void resetPassword(PasswordResetRequest request) {
+    requireSuperAdmin();
     SysUser user = require(request.id());
     user.setPassword(passwordEncoder.encode(request.password()));
     save(user);
@@ -123,6 +127,7 @@ public class SysUserServiceImpl implements SysUserService {
   @Override
   @Transactional
   public void delete(Long id) {
+    requireSuperAdmin();
     require(id);
     userMapper.deleteById(id);
   }
@@ -135,6 +140,18 @@ public class SysUserServiceImpl implements SysUserService {
     return result;
   }
 
+  private void requireSuperAdmin() {
+    CurrentUser.Principal principal = CurrentUser.get();
+    if (principal == null || !principal.canManageUsers()) {
+      throw new BizException("仅超级管理员或业主可管理用户");
+    }
+  }
+
+  private boolean isSuperAdmin() {
+    CurrentUser.Principal principal = CurrentUser.get();
+    return principal != null && principal.isSuperAdmin();
+  }
+
   private SysUser require(Long id) {
     SysUser user = userMapper.selectById(id);
     if (user == null) {
@@ -144,14 +161,22 @@ public class SysUserServiceImpl implements SysUserService {
   }
 
   private void validateBinding(Long roleId, Long projectId, Long tenderId) {
+    // 仅超管可创建/修改超管账号，防止业主提权。
+    if (roleId != null && roleId == 1L && !isSuperAdmin()) {
+      throw new BizException("仅超级管理员可设置超级管理员角色");
+    }
     if (roleMapper.selectById(roleId) == null) {
       throw new BizException("角色不存在");
     }
-    if (roleId == 1) {
+    // 超管(1)/业主(2)/监理(4)可见全部，无需绑定；施工单位(3)必须绑定标段。
+    if (roleId == 1L || roleId == 2L || roleId == 4L) {
       return;
     }
+    if (roleId == 3L && tenderId == null) {
+      throw new BizException("施工单位必须绑定标段");
+    }
     if (projectId == null) {
-      throw new BizException("非超级管理员必须绑定项目区");
+      throw new BizException("施工单位必须绑定项目区");
     }
     Project project = projectMapper.selectById(projectId);
     if (project == null) {

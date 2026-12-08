@@ -63,17 +63,27 @@ pc 中存在拼写错误与同义字段混用，本系统统一。前端与后�
 | POST | `/api/user/update` | `{id, username, mobile, roleId, projectId, tenderId}` | `null` |
 | POST | `/api/user/resetPassword` | `{id, password}` | `null` |
 | POST | `/api/user/delete` | `{id}` | `null` |
-| POST | `/api/user/getRole` | 无 | `{"1":"超级管理员","2":"项目管理员","3":"现场人员"}` |
+| POST | `/api/user/getRole` | 无 | `{"1":"超级管理员","2":"业主","3":"施工单位","4":"监理"}` |
 
 pc 用 `/api/user/update` 同时承担改资料和重置密码（靠有无 `password` 区分），本系统拆成 `resetPassword`。
 pc 的删除是 `/api/user/delete/${id}` 路径参数，本系统改为请求体 `{id}`。
-角色 1 为超级管理员，允许不绑定项目区；其余角色必须绑定项目区（沿用 pc 的校验）。
+
+**角色与权限**（`sys_role.id` 固定语义）：
+
+| roleId | 角色 | 可见范围 | 修改权限 | 用户管理 |
+| --- | --- | --- | --- | --- |
+| 1 | 超级管理员 | 全部 | 可修改 | 可（含设置超管） |
+| 2 | 业主 | 全部 | 可修改 | 可（不可设置超管） |
+| 3 | 施工单位 | 仅本人绑定标段 | 仅本人标段可修改 | 否 |
+| 4 | 监理 | 全部 | 只读（所有写请求被入口拦截） | 否 |
+
+超管/业主/监理无需绑定项目区；施工单位必须绑定标段。用户管理仅超管与业主可操作。
 
 ### 2.2 项目区 `project`
 | 方法 | 路径 | 请求 | data |
 | --- | --- | --- | --- |
 | GET | `/api/project/getProjectList` | 无 | `[{id, projectName}]` |
-| GET | `/api/project/getBackendProjectIndex` | `{projectId?, tenderId?}` | `[{id, projectName, standards, title, company, leader, phone, tenderList:[{id, tenderName, company, leader, phone, standards, title, projectTypeList:[{id, name, standards, description, quantity, contractPrice, type, typeName}]}]}]` |
+| GET | `/api/project/getBackendProjectIndex` | `{projectId?, tenderId?}` | `[{id, projectName, standards, title, company, leader, phone, tenderList:[{id, tenderName, company, leader, phone, standards, title, description, projectTypeList:[{id, name, standards, description, quantity, contractPrice, type, typeName, dimension, longitude, environmentImageList, drawingImageList}]}]}]` |
 | POST | `/api/project/add` | `{projectName}` | `null` |
 | POST | `/api/project/update` | `{id, projectName}` | `null` |
 | POST | `/api/project/delete` | `{id}` | `null` |
@@ -83,23 +93,27 @@ pc 的删除是 `/api/user/delete/${id}` 路径参数，本系统改为请求体
 ### 2.3 标段 `tender`
 | 方法 | 路径 | 请求 | data |
 | --- | --- | --- | --- |
-| GET | `/api/tender/getTendersList` | `{projectId?}` | `[{id, tenderName, projectId, company, leader, phone, standards, title, projectTypeList}]` |
-| POST | `/api/tender/add` | `{tenderName, projectId, company, leader, phone}` | `null` |
-| POST | `/api/tender/update` | `{id, tenderName, projectId, company, leader, phone}` | `null` |
+| GET | `/api/tender/getTendersList` | `{projectId?}` | `[{id, tenderName, projectId, company, leader, phone, standards, title, description, projectTypeList}]` |
+| POST | `/api/tender/add` | `{tenderName, projectId, company, leader, phone, description}` | `null` |
+| POST | `/api/tender/update` | `{id, tenderName, projectId, company, leader, phone, description}` | `null` |
 | POST | `/api/tender/delete` | `{id}` | `null` |
+
+界面字段：`leader` 显示为“项目经理”，`phone` 显示为“项目经理电话”，`description` 显示为“标段描述”；描述落库复用 `tender.title` 列，无需新增数据库列。
 
 ### 2.4 工程量 `projectType`
 | 方法 | 路径 | 请求 | data |
 | --- | --- | --- | --- |
 | GET | `/api/projectType/getAllProjectType` | 无 | `{"WELL":"井","ROAD":"路","BRIDGE":"桥","DAM":"坝","POOL":"塘","GREEN":"绿化","ELEC":"电","SMART":"智能","OTHER":"其他"}` |
-| GET | `/api/projectType/getByTenderId` | `{tenderId}` | `[{id, type, typeName, name, standards, quantity, contractPrice, description}]` |
-| POST | `/api/projectType/add` | `{type, name, standards, quantity, contractPrice, description, tenderId, projectId}` | `null` |
+| GET | `/api/projectType/getByTenderId` | `{tenderId}` | `[{id, type, typeName, name, standards, quantity, contractPrice, description, dimension, longitude, environmentImageList, drawingImageList}]` |
+| POST | `/api/projectType/add` | `{type, name, standards, quantity, contractPrice, description, dimension, longitude, tenderId, projectId}` | 新增工程量 id |
 | POST | `/api/projectType/update` | 同上 + `{id}` | `null` |
 | POST | `/api/projectType/delete` | `{id}` | `null` |
-| GET | `/api/projectType/getPositionIconList` | `{projectId?, tenderId?, type?}` | `[{id, projectName, tendersVoList:[{tenderId, tenderName, projectTypePositionList:[{id, name, standards, type, roadIconList:[fileName]}]}]}]` |
+| GET | `/api/projectType/getPositionIconList` | `{projectId?, tenderId?, type?}` | `[{id, projectName, tendersVoList:[{tenderId, tenderName, projectTypePositionList:[{id, name, standards, type, dimension, longitude, roadIconList:[fileName]}]}]}]` |
 | POST | `/api/projectType/uploadPositionIcon` | multipart：`files` + `{projectId, tenderId, proTypeId, typeName, type}` | `null` |
+| POST | `/api/projectType/uploadImages` | multipart：`files` + `{proTypeId, category:'environment'\|'drawing'}` | `null` |
+| POST | `/api/projectType/deleteImage` | `{proTypeId, category:'environment'\|'drawing', fileName}` | `null` |
 
-新增/编辑表单按工程类型显示不同字段（沿用 pc）：坝=名称+规格(米)；路=名称+规格(路宽,米)+数量(路长,米)；桥=名称+规格(桥宽)+数量(桥长)；井/塘/绿化/其他=仅名称。
+新增/编辑表单按工程类型显示不同字段：坝=名称+合同规格(米)；路=名称+合同规格(路宽,米)+工程量；桥=名称+桥宽(米)+桥长(米)；井/塘/绿化/其他=仅名称。所有类型均可填写经纬度（`dimension` 为经度、`longitude` 为纬度，沿用旧系统列名，均为选填字符串），并可上传多张环境图片与图纸图片，附件落在 `file_attachment`，业务类型分别为 `project_type_environment` / `project_type_drawing`，无需新增数据库列。
 
 pc 的 `/projectType/update` 把整行数据混进 FormData 一起提交，本系统只接收表单自身字段，多余的行数据不再回传。
 上传接口的文件部件统一用**同名多部件 `files`**（不是 `files[]`，也不是 pc 的 `file0..fileN` / `file1..fileN`），后端对应 `@RequestParam("files") MultipartFile[] files`。
@@ -153,7 +167,7 @@ pc 的通知单只有查看和删除，数据由移动端写入。pc 的图片�
 | POST | `/api/video/add` | multipart：`files` + `{title, type, remark}` | `null` |
 | POST | `/api/video/delete` | `{id}` | `null` |
 
-类型固定两项：`施工技术及要求`、`现场视频及图片`（pc 前端硬编码，保持一致）。
+`type` 表示“是否app端渲染”，单选固定两项：`是`、`否`（复用原 type 列，历史数据已统一迁移为“否”）。
 pc 的文件字段名是 1 基的 `file1..fileN`，本系统统一为同名多部件 `files`。
 
 ### 2.9 标段资料 `tenderData`
@@ -164,6 +178,67 @@ pc 的文件字段名是 1 基的 `file1..fileN`，本系统统一为同名多�
 | POST | `/api/tenderData/delete` | `{id}` | `null` |
 
 类型固定五项：`开工资料`、`过程资料`、`竣工资料`、`付款资料`、`验收资料`。
+
+### 2.10 总览驾驶舱 `dashboard`（智慧高标数字指挥中心）
+| 方法 | 路径 | 请求 | data |
+| --- | --- | --- | --- |
+| GET | `/api/dashboard/overview` | 无 | `{projectCount, tenderCount, quantityCount, avgProgress, projectProgress, tenderProgress, typeDistribution, recentActivities, todos}` |
+
+该路径不在免鉴权列表，需带 `token` / `Authorization: Bearer <jwt>`。所有统计都按 `ScopeFilter` 收窄：非超管只看自己绑定的项目区/标段，超管看全部。
+
+返回 `data` 结构：
+
+```json
+{
+  "projectCount": 3,
+  "tenderCount": 8,
+  "quantityCount": 24,
+  "avgProgress": 62,
+  "projectProgress": [
+    { "projectId": 1, "projectName": "示范项目区", "progress": 85, "quantityCount": 12 }
+  ],
+  "tenderProgress": [
+    { "tenderId": 1, "tenderName": "一标段", "progress": 85, "quantityCount": 6 }
+  ],
+  "typeDistribution": [
+    { "type": "ROAD", "typeName": "路", "count": 5 }
+  ],
+  "recentActivities": [
+    {
+      "id": 12,
+      "title": "提交施工日报：今日完成路面铺设",
+      "time": "2026-11-27 09:30:00",
+      "source": "日报",
+      "projectName": "示范项目区",
+      "tenderName": "一标段"
+    }
+  ],
+  "todos": [
+    { "id": 1, "title": "待处理通知单", "description": "查看当前范围内的通知单", "targetView": "notice", "count": 4 }
+  ]
+}
+```
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| projectCount | number | 可见项目区数量 |
+| tenderCount | number | 可见标段数量 |
+| quantityCount | number | 可见工程量数量 |
+| avgProgress | number | 全部可见进度明细 `total_num` 的平均值，0-100 整数，无数据为 0 |
+| projectProgress | array | 各项目区进度，`{projectId, projectName, progress, quantityCount}`，按 `progress` 降序；`progress` 为该项目区下进度明细累计值的平均 |
+| tenderProgress | array | 标段维度进度排行，`{tenderId, tenderName, progress, quantityCount}`，按 `progress` 降序；界面以标段为最高维度时展示此字段 |
+| typeDistribution | array | 工程类型分布，`{type, typeName, count}`，按 `count` 降序；`typeName` 取 `ProcessItemDict.typeNameOf` |
+| recentActivities | array | 最近 8 条动态，取 `daily_paper` / `notice` / `video` / `project_process` 的 `gmt_create` 合并后按时间倒序；`source` 取值 `日报` / `通知` / `影音` / `进度`，`projectName` / `tenderName` 无归属时（现场影音）为 `null` |
+| todos | array | 待办事项，至少 4 项：`notice` 通知单数、`progress` 未填报进度工程量数（`project_process` 无记录）、`docs` 标段资料数、`users` 停用用户数；`targetView` 供前端跳转 |
+
+### 2.11 规范政策文件 `policyDocument`
+| 方法 | 路径 | 请求 | data |
+| --- | --- | --- | --- |
+| GET | `/api/policyDocument/listPolicyDocumentData` | `{type?, keyword?, pageNum, pageSize}` | 分页，行：`{id, gmtCreate, fileName, type, fileNameList}` |
+| POST | `/api/policyDocument/add` | multipart：`files` + `{fileName, type}` | `null` |
+| POST | `/api/policyDocument/delete` | `{id}` | `null` |
+
+全局数据，不挂项目/标段。`type` 为上传时必选的类型字段，固定取值：`标段规范`、`政策`；附件可多个，复用 `file_attachment`，`business_type=policy_document`。
 
 ## 3. 数据模型
 
@@ -177,6 +252,7 @@ project 项目区
      ├─ tender_data 标段资料 (project_id, tender_id) ─ file_attachment
      └─ daily_paper 日报 (project_id, tender_id)
 video 现场影音（全局，不挂项目）─ file_attachment
+policy_document 规范政策文件（全局，不挂项目）─ file_attachment
 sys_user ─ project_id / tender_id，role_id=1 为超管
 ```
 

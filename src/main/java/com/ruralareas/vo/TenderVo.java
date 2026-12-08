@@ -26,6 +26,9 @@ public class TenderVo {
 
   private String title;
 
+  /** 标段描述：落库复用 title 列，对外 JSON 使用 description。 */
+  private String description;
+
   private List<ProjectTypeVo> projectTypeList;
 
   public TenderVo() {
@@ -93,6 +96,14 @@ public class TenderVo {
 
   public void setTitle(String title) {
     this.title = title;
+  }
+
+  public String getDescription() {
+    return description;
+  }
+
+  public void setDescription(String description) {
+    this.description = description;
   }
 
   public List<ProjectTypeVo> getProjectTypeList() {

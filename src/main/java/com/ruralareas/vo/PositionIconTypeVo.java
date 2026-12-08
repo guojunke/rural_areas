@@ -27,6 +27,12 @@ public class PositionIconTypeVo {
   /** 定位图标文件名列表。 */
   private List<String> roadIconList;
 
+  /** 经度，沿用旧系统列名 dimension。 */
+  private String dimension;
+
+  /** 纬度，沿用旧系统列名 longitude。 */
+  private String longitude;
+
   public PositionIconTypeVo() {
   }
 
@@ -68,5 +74,21 @@ public class PositionIconTypeVo {
 
   public void setRoadIconList(List<String> roadIconList) {
     this.roadIconList = roadIconList;
+  }
+
+  public String getDimension() {
+    return dimension;
+  }
+
+  public void setDimension(String dimension) {
+    this.dimension = dimension;
+  }
+
+  public String getLongitude() {
+    return longitude;
+  }
+
+  public void setLongitude(String longitude) {
+    this.longitude = longitude;
   }
 }

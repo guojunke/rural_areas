@@ -20,10 +20,46 @@ public final class CurrentUser {
     HOLDER.remove();
   }
 
+  /**
+   * 角色语义（与 sys_role.id 对应）：
+   * <ul>
+   *   <li>1 超级管理员：全量可见、可修改、可管理用户；</li>
+   *   <li>2 业主：全量可见、可修改、可管理用户；</li>
+   *   <li>3 施工单位：仅本人标段可见、可修改；</li>
+   *   <li>4 监理：全量可见、只读。</li>
+   * </ul>
+   */
   public record Principal(Long userId, String username, Long roleId, Long projectId, Long tenderId) {
 
     public boolean isSuperAdmin() {
       return roleId != null && roleId == 1L;
+    }
+
+    public boolean isOwner() {
+      return roleId != null && roleId == 2L;
+    }
+
+    public boolean isContractor() {
+      return roleId != null && roleId == 3L;
+    }
+
+    public boolean isSupervisor() {
+      return roleId != null && roleId == 4L;
+    }
+
+    /** 是否可查看全部数据：超管、业主、监理。 */
+    public boolean canViewAll() {
+      return isSuperAdmin() || isOwner() || isSupervisor();
+    }
+
+    /** 是否可修改数据：除监理（只读）外的所有角色。 */
+    public boolean canWrite() {
+      return roleId != null && !isSupervisor();
+    }
+
+    /** 是否可管理用户：超管与业主。 */
+    public boolean canManageUsers() {
+      return isSuperAdmin() || isOwner();
     }
   }
 }

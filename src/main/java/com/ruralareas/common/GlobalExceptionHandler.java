@@ -43,6 +43,6 @@ public class GlobalExceptionHandler {
   @ResponseStatus(HttpStatus.OK)
   public ApiResult<Void> handleOther(Exception ex) {
     log.error("未处理异常", ex);
-    return ApiResult.fail(ApiResult.SERVER_ERROR, "服务器内部错误：" + ex.getMessage());
+    return ApiResult.fail(ApiResult.SERVER_ERROR, "服务器内部错误");
   }
 }

@@ -57,19 +57,21 @@ public final class ApiDtos {
 
   public record TenderRequest(
       @NotBlank @Size(max = 128) String tenderName,
-      @NotNull Long projectId,
+      Long projectId,
       String company,
       String leader,
-      String phone) {
+      String phone,
+      @Size(max = 1024) String description) {
   }
 
   public record TenderUpdateRequest(
       @NotNull Long id,
       @NotBlank @Size(max = 128) String tenderName,
-      @NotNull Long projectId,
+      Long projectId,
       String company,
       String leader,
-      String phone) {
+      String phone,
+      @Size(max = 1024) String description) {
   }
 
   public record ProjectTypeRequest(
@@ -79,6 +81,8 @@ public final class ApiDtos {
       String quantity,
       BigDecimal contractPrice,
       String description,
+      @Size(max = 32) String dimension,
+      @Size(max = 32) String longitude,
       @NotNull Long tenderId,
       @NotNull Long projectId) {
   }
@@ -91,8 +95,16 @@ public final class ApiDtos {
       String quantity,
       BigDecimal contractPrice,
       String description,
+      @Size(max = 32) String dimension,
+      @Size(max = 32) String longitude,
       @NotNull Long tenderId,
       @NotNull Long projectId) {
+  }
+
+  public record ProjectTypeImageDeleteRequest(
+      @NotNull Long proTypeId,
+      @NotBlank String category,
+      @NotBlank String fileName) {
   }
 
   public record ProgressValueRequest(
@@ -110,6 +122,11 @@ public final class ApiDtos {
       @NotBlank String title,
       String type,
       String remark) {
+  }
+
+  public record PolicyDocumentAddRequest(
+      @NotBlank @Size(max = 255) String fileName,
+      @NotBlank String type) {
   }
 
   public record TenderDataAddRequest(

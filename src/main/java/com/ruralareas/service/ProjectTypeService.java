@@ -15,7 +15,7 @@ public interface ProjectTypeService {
 
   List<ProjectTypeVo> byTender(Long tenderId);
 
-  void add(ProjectTypeRequest request);
+  Long add(ProjectTypeRequest request);
 
   void update(ProjectTypeUpdateRequest request);
 
@@ -24,6 +24,10 @@ public interface ProjectTypeService {
   List<PositionIconProjectVo> positionIcons(Long projectId, Long tenderId, String type);
 
   void uploadIcons(Long projectId, Long tenderId, Long proTypeId, MultipartFile[] files);
+
+  void uploadImages(Long proTypeId, String category, MultipartFile[] files);
+
+  void deleteImage(Long proTypeId, String category, String fileName);
 
   ProjectType require(Long id);
 }

@@ -38,8 +38,8 @@ rural:
     # 附件落盘目录，相对路径按启动工作目录解析
     dir: ${UPLOAD_DIR:./uploads}
   jwt:
-    # HS256 密钥，至少 32 字节；生产环境必须通过环境变量覆盖
-    secret: ${JWT_SECRET:dev-only-secret-key-change-me-please-32bytes}
+    # HS256 密钥，至少 32 字节；无默认值，必须通过环境变量 JWT_SECRET 提供
+    secret: ${JWT_SECRET}
     expire-minutes: ${JWT_EXPIRE_MINUTES:720}
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:5173}

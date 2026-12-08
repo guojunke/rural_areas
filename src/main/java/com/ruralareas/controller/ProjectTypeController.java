@@ -2,6 +2,7 @@ package com.ruralareas.controller;
 
 import com.ruralareas.common.ApiResult;
 import com.ruralareas.dto.ApiDtos.IdRequest;
+import com.ruralareas.dto.ApiDtos.ProjectTypeImageDeleteRequest;
 import com.ruralareas.dto.ApiDtos.ProjectTypeRequest;
 import com.ruralareas.dto.ApiDtos.ProjectTypeUpdateRequest;
 import com.ruralareas.service.ProjectTypeService;
@@ -36,9 +37,8 @@ public class ProjectTypeController {
   }
 
   @PostMapping("/add")
-  public ApiResult<Void> add(@Valid @RequestBody ProjectTypeRequest request) {
-    projectTypeService.add(request);
-    return ApiResult.ok();
+  public ApiResult<Long> add(@Valid @RequestBody ProjectTypeRequest request) {
+    return ApiResult.ok(projectTypeService.add(request));
   }
 
   @PostMapping("/update")
@@ -67,6 +67,21 @@ public class ProjectTypeController {
       @RequestParam(required = false) String typeName,
       @RequestParam(required = false) String type) {
     projectTypeService.uploadIcons(projectId, tenderId, proTypeId, files);
+    return ApiResult.ok();
+  }
+
+  /** 工程量环境图片 / 图纸图片，支持一次 multipart 上传多张。 */
+  @PostMapping("/uploadImages")
+  public ApiResult<Void> uploadImages(@RequestParam("files") MultipartFile[] files,
+      @RequestParam Long proTypeId,
+      @RequestParam String category) {
+    projectTypeService.uploadImages(proTypeId, category, files);
+    return ApiResult.ok();
+  }
+
+  @PostMapping("/deleteImage")
+  public ApiResult<Void> deleteImage(@Valid @RequestBody ProjectTypeImageDeleteRequest request) {
+    projectTypeService.deleteImage(request.proTypeId(), request.category(), request.fileName());
     return ApiResult.ok();
   }
 }

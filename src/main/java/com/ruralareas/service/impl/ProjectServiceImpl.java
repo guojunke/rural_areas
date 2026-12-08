@@ -6,13 +6,16 @@ import com.ruralareas.dto.ApiDtos.ProjectRequest;
 import com.ruralareas.dto.ApiDtos.ProjectUpdateRequest;
 import com.ruralareas.dto.ApiDtos.TenderRequest;
 import com.ruralareas.dto.ApiDtos.TenderUpdateRequest;
+import com.ruralareas.entity.FileAttachment;
 import com.ruralareas.entity.Project;
 import com.ruralareas.entity.ProjectType;
 import com.ruralareas.entity.Tender;
 import com.ruralareas.mapper.ProjectMapper;
 import com.ruralareas.mapper.ProjectTypeMapper;
 import com.ruralareas.mapper.TenderMapper;
+import com.ruralareas.security.CurrentUser;
 import com.ruralareas.service.ProjectService;
+import com.ruralareas.support.FileStorage;
 import com.ruralareas.support.ProcessItemDict;
 import com.ruralareas.support.ScopeFilter;
 import com.ruralareas.vo.ProjectTreeVo;
@@ -28,15 +31,20 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ProjectServiceImpl implements ProjectService {
 
+  /** 后台兼容字段的隐藏归属名，界面永不展示。 */
+  private static final String DEFAULT_OWNER_NAME = "系统默认归属";
+
   private final ProjectMapper projectMapper;
   private final TenderMapper tenderMapper;
   private final ProjectTypeMapper projectTypeMapper;
+  private final FileStorage fileStorage;
 
   public ProjectServiceImpl(ProjectMapper projectMapper, TenderMapper tenderMapper,
-      ProjectTypeMapper projectTypeMapper) {
+      ProjectTypeMapper projectTypeMapper, FileStorage fileStorage) {
     this.projectMapper = projectMapper;
     this.tenderMapper = tenderMapper;
     this.projectTypeMapper = projectTypeMapper;
+    this.fileStorage = fileStorage;
   }
 
   @Override
@@ -58,6 +66,7 @@ public class ProjectServiceImpl implements ProjectService {
         }
         TenderTreeVo tenderVo = new TenderTreeVo();
         BeanUtils.copyProperties(tender, tenderVo);
+        tenderVo.setDescription(tender.getTitle());
         List<ProjectTypeVo> typeVos = types.stream()
             .filter(type -> tender.getId().equals(type.getTenderId()))
             .map(this::toTypeVo).toList();
@@ -85,6 +94,10 @@ public class ProjectServiceImpl implements ProjectService {
   @Override
   @Transactional
   public void addProject(ProjectRequest request) {
+    CurrentUser.Principal principal = CurrentUser.get();
+    if (principal == null || !principal.canManageUsers()) {
+      throw new BizException("仅超级管理员或业主可新增项目区");
+    }
     Project project = new Project();
     project.setProjectName(request.projectName());
     projectMapper.insert(project);
@@ -120,6 +133,7 @@ public class ProjectServiceImpl implements ProjectService {
     return tenders.stream().map(tender -> {
       TenderVo vo = new TenderVo();
       BeanUtils.copyProperties(tender, vo);
+      vo.setDescription(tender.getTitle());
       vo.setProjectTypeList(types.stream().filter(type -> tender.getId().equals(type.getTenderId()))
           .map(this::toTypeVo).toList());
       return vo;
@@ -129,13 +143,17 @@ public class ProjectServiceImpl implements ProjectService {
   @Override
   @Transactional
   public void addTender(TenderRequest request) {
-    validateProject(request.projectId());
+    // 标段已是最高业务维度：前端不再传归属，后端按需补一条隐藏的默认归属记录。
+    Long projectId = request.projectId() != null ? request.projectId() : ensureDefaultProjectId();
+    validateProject(projectId);
     Tender tender = new Tender();
     tender.setTenderName(request.tenderName());
-    tender.setProjectId(request.projectId());
+    tender.setProjectId(projectId);
     tender.setCompany(request.company());
     tender.setLeader(request.leader());
     tender.setPhone(request.phone());
+    // 标段描述复用已有 title 列，避免新增数据库列；对外 JSON 统一叫 description。
+    tender.setTitle(request.description());
     tenderMapper.insert(tender);
   }
 
@@ -143,13 +161,31 @@ public class ProjectServiceImpl implements ProjectService {
   @Transactional
   public void updateTender(TenderUpdateRequest request) {
     Tender tender = requireTender(request.id());
-    validateProject(request.projectId());
+    ScopeFilter.checkTenderId(tender.getId());
+    // 编辑时前端可能不带归属，保留原值，避免把已有标段改到默认归属上。
+    Long projectId = request.projectId() != null ? request.projectId() : tender.getProjectId();
+    validateProject(projectId);
     tender.setTenderName(request.tenderName());
-    tender.setProjectId(request.projectId());
+    tender.setProjectId(projectId);
     tender.setCompany(request.company());
     tender.setLeader(request.leader());
     tender.setPhone(request.phone());
+    tender.setTitle(request.description());
     tenderMapper.updateById(tender);
+  }
+
+  /** 确保存在一条未删除的默认归属记录，仅供已有标段挂靠，不会在任何页面展示。 */
+  private synchronized Long ensureDefaultProjectId() {
+    List<Project> existing = projectMapper.selectList(new QueryWrapper<Project>()
+        .eq("project_name", DEFAULT_OWNER_NAME));
+    if (!existing.isEmpty()) {
+      return existing.get(0).getId();
+    }
+    Project project = new Project();
+    project.setProjectName(DEFAULT_OWNER_NAME);
+    project.setIsDeleted(0);
+    projectMapper.insert(project);
+    return project.getId();
   }
 
   @Override
@@ -200,6 +236,8 @@ public class ProjectServiceImpl implements ProjectService {
     ProjectTypeVo vo = new ProjectTypeVo();
     BeanUtils.copyProperties(type, vo);
     vo.setTypeName(ProcessItemDict.typeNameOf(type.getType()));
+    vo.setEnvironmentImageList(fileStorage.fileNamesOf(FileAttachment.BIZ_PROJECT_TYPE_ENVIRONMENT, type.getId()));
+    vo.setDrawingImageList(fileStorage.fileNamesOf(FileAttachment.BIZ_PROJECT_TYPE_DRAWING, type.getId()));
     return vo;
   }
 }

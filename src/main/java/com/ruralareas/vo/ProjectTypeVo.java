@@ -1,6 +1,8 @@
 package com.ruralareas.vo;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 工程量的扁平展示行，出现在 2.2 工程量树、2.3 标段列表、2.4 getByTenderId 与 2.5 进度分组中。
@@ -31,6 +33,18 @@ public class ProjectTypeVo {
 
   /** 工程类型中文名，由 type 反查。 */
   private String typeName;
+
+  /** 环境图片文件名列表，支持多张。 */
+  private List<String> environmentImageList = new ArrayList<>();
+
+  /** 图纸图片文件名列表，支持多张。 */
+  private List<String> drawingImageList = new ArrayList<>();
+
+  /** 经度，沿用旧系统列名 dimension。 */
+  private String dimension;
+
+  /** 纬度，沿用旧系统列名 longitude。 */
+  private String longitude;
 
   public ProjectTypeVo() {
   }
@@ -97,5 +111,37 @@ public class ProjectTypeVo {
 
   public void setTypeName(String typeName) {
     this.typeName = typeName;
+  }
+
+  public List<String> getEnvironmentImageList() {
+    return environmentImageList;
+  }
+
+  public void setEnvironmentImageList(List<String> environmentImageList) {
+    this.environmentImageList = environmentImageList;
+  }
+
+  public List<String> getDrawingImageList() {
+    return drawingImageList;
+  }
+
+  public void setDrawingImageList(List<String> drawingImageList) {
+    this.drawingImageList = drawingImageList;
+  }
+
+  public String getDimension() {
+    return dimension;
+  }
+
+  public void setDimension(String dimension) {
+    this.dimension = dimension;
+  }
+
+  public String getLongitude() {
+    return longitude;
+  }
+
+  public void setLongitude(String longitude) {
+    this.longitude = longitude;
   }
 }

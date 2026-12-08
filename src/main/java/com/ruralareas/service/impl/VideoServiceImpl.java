@@ -24,7 +24,8 @@ import org.springframework.web.multipart.MultipartFile;
 @Service
 public class VideoServiceImpl implements VideoService {
 
-  private static final Set<String> TYPES = Set.of("施工技术及要求", "现场视频及图片");
+  /** 是否app端渲染，单选：是 / 否。 */
+  private static final Set<String> TYPES = Set.of("是", "否");
 
   private final VideoMapper videoMapper;
   private final FileAttachmentMapper attachmentMapper;
@@ -51,7 +52,7 @@ public class VideoServiceImpl implements VideoService {
   public void add(VideoAddRequest request, MultipartFile[] files) {
     requireFiles(files);
     if (!TYPES.contains(request.type())) {
-      throw new BizException("影音类型不合法");
+      throw new BizException("是否app端渲染取值不合法，只能是“是”或“否”");
     }
     Video video = new Video();
     video.setTitle(request.title());

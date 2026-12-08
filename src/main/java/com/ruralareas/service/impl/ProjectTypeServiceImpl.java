@@ -67,12 +67,13 @@ public class ProjectTypeServiceImpl implements ProjectTypeService {
 
   @Override
   @Transactional
-  public void add(ProjectTypeRequest request) {
+  public Long add(ProjectTypeRequest request) {
     ProjectType type = toEntity(request.type(), request.name(), request.standards(),
         request.quantity(), request.contractPrice(), request.description(),
-        request.projectId(), request.tenderId());
+        request.dimension(), request.longitude(), request.projectId(), request.tenderId());
     validate(type);
     projectTypeMapper.insert(type);
+    return type.getId();
   }
 
   @Override
@@ -85,6 +86,8 @@ public class ProjectTypeServiceImpl implements ProjectTypeService {
     type.setQuantity(request.quantity());
     type.setContractPrice(request.contractPrice());
     type.setDescription(request.description());
+    type.setDimension(request.dimension());
+    type.setLongitude(request.longitude());
     type.setProjectId(request.projectId());
     type.setTenderId(request.tenderId());
     validate(type);
@@ -99,9 +102,9 @@ public class ProjectTypeServiceImpl implements ProjectTypeService {
     ScopeFilter.checkTenderId(type.getTenderId());
     processMapper.delete(new QueryWrapper<ProjectProcess>().eq("pro_type_id", id));
     List<FileAttachment> attachments = attachmentMapper.selectList(new QueryWrapper<FileAttachment>()
-        .eq("business_type", FileAttachment.BIZ_PROJECT_TYPE_ICON).eq("business_id", id));
+        .in("business_type", imageBusinessTypes()).eq("business_id", id));
     attachmentMapper.delete(new QueryWrapper<FileAttachment>()
-        .eq("business_type", FileAttachment.BIZ_PROJECT_TYPE_ICON).eq("business_id", id));
+        .in("business_type", imageBusinessTypes()).eq("business_id", id));
     attachments.forEach(attachment -> fileStorage.deleteStored(attachment.getStoredPath()));
     projectTypeMapper.deleteById(id);
   }
@@ -143,6 +146,8 @@ public class ProjectTypeServiceImpl implements ProjectTypeService {
           typeVo.setName(item.getName());
           typeVo.setStandards(item.getStandards());
           typeVo.setType(item.getType());
+          typeVo.setDimension(item.getDimension());
+          typeVo.setLongitude(item.getLongitude());
           typeVo.setRoadIconList(fileStorage.fileNamesOf(FileAttachment.BIZ_PROJECT_TYPE_ICON, item.getId()));
           typeVos.add(typeVo);
         }
@@ -175,6 +180,58 @@ public class ProjectTypeServiceImpl implements ProjectTypeService {
     for (MultipartFile file : files) {
       fileStorage.attach(file, FileAttachment.BIZ_PROJECT_TYPE_ICON, proTypeId);
     }
+  }
+
+  @Override
+  @Transactional
+  public void uploadImages(Long proTypeId, String category, MultipartFile[] files) {
+    if (files == null || files.length == 0) {
+      throw new BizException("请选择要上传的图片");
+    }
+    ProjectType type = require(proTypeId);
+    ScopeFilter.checkProjectId(type.getProjectId());
+    ScopeFilter.checkTenderId(type.getTenderId());
+    String businessType = imageBusinessType(category);
+    for (MultipartFile file : files) {
+      fileStorage.attach(file, businessType, proTypeId);
+    }
+  }
+
+  @Override
+  @Transactional
+  public void deleteImage(Long proTypeId, String category, String fileName) {
+    ProjectType type = require(proTypeId);
+    ScopeFilter.checkProjectId(type.getProjectId());
+    ScopeFilter.checkTenderId(type.getTenderId());
+    String businessType = imageBusinessType(category);
+    FileAttachment attachment = attachmentMapper.selectOne(new QueryWrapper<FileAttachment>()
+        .eq("business_type", businessType)
+        .eq("business_id", proTypeId)
+        .eq("file_name", fileName)
+        .orderByDesc("id")
+        .last("LIMIT 1"));
+    if (attachment == null) {
+      throw new BizException("图片不存在");
+    }
+    attachmentMapper.deleteById(attachment.getId());
+    fileStorage.deleteStored(attachment.getStoredPath());
+  }
+
+  /** category 只接受前端约定的 environment / drawing，避免外部传入任意 businessType。 */
+  private String imageBusinessType(String category) {
+    if ("environment".equalsIgnoreCase(category)) {
+      return FileAttachment.BIZ_PROJECT_TYPE_ENVIRONMENT;
+    }
+    if ("drawing".equalsIgnoreCase(category)) {
+      return FileAttachment.BIZ_PROJECT_TYPE_DRAWING;
+    }
+    throw new BizException("未知图片类别");
+  }
+
+  private List<String> imageBusinessTypes() {
+    return List.of(FileAttachment.BIZ_PROJECT_TYPE_ICON,
+        FileAttachment.BIZ_PROJECT_TYPE_ENVIRONMENT,
+        FileAttachment.BIZ_PROJECT_TYPE_DRAWING);
   }
 
   @Override
@@ -211,7 +268,8 @@ public class ProjectTypeServiceImpl implements ProjectTypeService {
   }
 
   private ProjectType toEntity(String typeCode, String name, String standards, String quantity,
-      java.math.BigDecimal price, String description, Long projectId, Long tenderId) {
+      java.math.BigDecimal price, String description, String dimension, String longitude,
+      Long projectId, Long tenderId) {
     ProjectType type = new ProjectType();
     type.setType(typeCode.trim().toUpperCase());
     type.setName(name);
@@ -219,6 +277,8 @@ public class ProjectTypeServiceImpl implements ProjectTypeService {
     type.setQuantity(quantity);
     type.setContractPrice(price);
     type.setDescription(description);
+    type.setDimension(dimension);
+    type.setLongitude(longitude);
     type.setProjectId(projectId);
     type.setTenderId(tenderId);
     return type;
@@ -228,6 +288,8 @@ public class ProjectTypeServiceImpl implements ProjectTypeService {
     ProjectTypeVo vo = new ProjectTypeVo();
     BeanUtils.copyProperties(type, vo);
     vo.setTypeName(ProcessItemDict.typeNameOf(type.getType()));
+    vo.setEnvironmentImageList(fileStorage.fileNamesOf(FileAttachment.BIZ_PROJECT_TYPE_ENVIRONMENT, type.getId()));
+    vo.setDrawingImageList(fileStorage.fileNamesOf(FileAttachment.BIZ_PROJECT_TYPE_DRAWING, type.getId()));
     return vo;
   }
 }

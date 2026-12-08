@@ -30,9 +30,9 @@ import org.springframework.web.multipart.MultipartFile;
 /**
  * 上传附件的磁盘读写，目录来自 rural.upload.dir。
  *
- * <p>落盘布局 {@code <dir>/<businessType>/<yyyy-MM>/<fileName>}，其中 fileName 形如
- * {@code 原始名_32位uuid.扩展名}：uuid 保证唯一（即“collision-safe”），原始名只做可读性前缀，
- * 且 client 传给 /file/download 的名字与磁盘名一致，便于没有字典记录的遗留文件直接命中。
+ * <p>落盘布局 {@code <dir>/<businessType>/<yyyy-MM>/<uuid>/<fileName>}：fileName 保持上传时的
+ * 原始名称，不追加 uuid、不截断、不改写；uuid 只用于独占子目录，避免同名文件互相覆盖。
+ * client 传给 /file/download 的名字与磁盘名一致，便于没有字典记录的遗留文件直接命中。
  *
  * <p><b>路径穿越防护</b>：/file/download 免鉴权且接收任意 fileName 查询参数，因此任何外部传入的
  * 名字都先做字符集白名单清洗，再用 {@code normalize()} + {@code startsWith(root)} 校验解析结果
@@ -45,8 +45,8 @@ public class FileStorage {
 
   private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("yyyy-MM");
 
-  /** 可读前缀的最大长度，避免 fileName 超出 file_attachment.file_name 的 255 列宽。 */
-  private static final int MAX_BASE_LENGTH = 60;
+  /** file_attachment.file_name 列宽上限；原始文件名超长时直接拒绝，不做静默截断。 */
+  private static final int MAX_FILE_NAME_LENGTH = 255;
 
   private final RuralProperties properties;
   private final FileAttachmentMapper fileAttachmentMapper;
@@ -72,8 +72,13 @@ public class FileStorage {
     }
     String type = safeSegment(businessType, "other");
     Path root = root();
-    String fileName = buildFileName(file.getOriginalFilename());
-    Path dir = root.resolve(type).resolve(LocalDate.now().format(MONTH));
+    String fileName = originalNameOf(file.getOriginalFilename());
+    if (fileName.length() > MAX_FILE_NAME_LENGTH) {
+      throw new BizException("文件名过长（最多 255 字符）");
+    }
+    // 文件名保持原样；同名文件用独占子目录隔离，不改写文件名本身。
+    Path dir = root.resolve(type).resolve(LocalDate.now().format(MONTH))
+        .resolve(UUID.randomUUID().toString().replace("-", ""));
     Path target = dir.resolve(fileName).normalize();
     if (!target.startsWith(root)) {
       throw new BizException("非法的文件名");
@@ -214,12 +219,16 @@ public class FileStorage {
     return candidate;
   }
 
-  /** 在上传目录内按文件名搜索一次，深度 3 覆盖 &lt;root&gt;/&lt;businessType&gt;/&lt;yyyy-MM&gt;/&lt;file&gt;。 */
+  /**
+   * 在上传目录内按文件名搜索一次。
+   * 深度 4 同时覆盖新布局 {@code <root>/<businessType>/<yyyy-MM>/<uuid>/<file>} 与旧布局
+   * {@code <root>/<businessType>/<yyyy-MM>/<file>}。
+   */
   private Path scanFor(Path root, String fileName) {
     if (!Files.isDirectory(root)) {
       return null;
     }
-    try (Stream<Path> walk = Files.walk(root, 3)) {
+    try (Stream<Path> walk = Files.walk(root, 4)) {
       List<Path> hits = new ArrayList<>();
       walk.filter(Files::isRegularFile)
           .filter(p -> p.getFileName().toString().equals(fileName))
@@ -234,28 +243,46 @@ public class FileStorage {
     }
   }
 
-  /** 生成 uuid 结尾、可读前缀受控的文件名。 */
-  private String buildFileName(String originalFilename) {
-    String base = safeSegment(stripExtension(originalFilename), "");
-    if (base.length() > MAX_BASE_LENGTH) {
-      base = base.substring(0, MAX_BASE_LENGTH);
+  /** 使用上传时的原始文件名；只做最小安全清洗，不追加 uuid、不截断、不改写。 */
+  private String originalNameOf(String originalFilename) {
+    String name = cleanFileName(originalFilename);
+    if (name.isEmpty()) {
+      throw new BizException("上传文件缺少有效文件名");
     }
-    String uuid = UUID.randomUUID().toString().replace("-", "");
-    String ext = safeSegment(extensionOf(originalFilename), "");
-    StringBuilder sb = new StringBuilder();
-    if (!base.isBlank()) {
-      sb.append(base).append('_');
-    }
-    sb.append(uuid);
-    if (!ext.isBlank()) {
-      sb.append('.').append(ext);
-    }
-    return sb.toString();
+    return name;
   }
 
   /**
-   * 清洗单个路径片段：只保留字母、数字、下划线、连字符、点，且不允许出现连续的点或开头的点，
-   * 这样结果不可能包含 {@code ..} 或路径分隔符。
+   * 文件名最小安全清洗：去掉路径前缀、控制字符和路径分隔符，保留原始名称中的空格、
+   * 中文、括号等常见字符；不使用字符集白名单，因此展示给用户的名字保持原样。
+   */
+  private String cleanFileName(String raw) {
+    if (raw == null) {
+      return "";
+    }
+    String stripped = raw.replace('\\', '/');
+    int slash = stripped.lastIndexOf('/');
+    if (slash >= 0) {
+      stripped = stripped.substring(slash + 1);
+    }
+    StringBuilder sb = new StringBuilder(stripped.length());
+    for (int i = 0; i < stripped.length(); i++) {
+      char c = stripped.charAt(i);
+      if (c < 0x20 || c == 0x7f || c == '/' || c == '\\') {
+        continue;
+      }
+      sb.append(c);
+    }
+    String cleaned = sb.toString();
+    if (cleaned.isEmpty() || cleaned.startsWith(".") || cleaned.contains("..")) {
+      return "";
+    }
+    return cleaned;
+  }
+
+  /**
+   * 清洗业务类型等单个路径片段：只保留字母、数字、下划线、连字符、点，
+   * 且不允许出现连续的点或开头的点，这样结果不可能包含 {@code ..} 或路径分隔符。
    */
   private String safeSegment(String raw, String fallback) {
     if (raw == null) {
@@ -278,33 +305,18 @@ public class FileStorage {
   }
 
   /**
-   * 校验外部传入的下载文件名：清洗后必须与入参完全一致，否则视为非法（含分隔符或 {@code ..}）。
+   * 校验外部传入的下载文件名：只去掉路径前缀/控制字符后必须与入参完全一致，
+   * 即必须是上传时保存的原始名称；含分隔符或 {@code ..} 一律视为非法。
    */
   private String safeDownloadName(String fileName) {
     if (fileName == null || fileName.isBlank()) {
       throw new BizException("文件不存在");
     }
-    String cleaned = safeSegment(fileName, "");
-    if (!cleaned.equals(fileName) || cleaned.isBlank()) {
+    String cleaned = cleanFileName(fileName);
+    if (!cleaned.equals(fileName) || cleaned.isEmpty()) {
       throw new BizException("文件不存在");
     }
     return cleaned;
-  }
-
-  private String stripExtension(String name) {
-    if (name == null) {
-      return "";
-    }
-    int dot = name.lastIndexOf('.');
-    return dot > 0 ? name.substring(0, dot) : name;
-  }
-
-  private String extensionOf(String name) {
-    if (name == null) {
-      return "";
-    }
-    int dot = name.lastIndexOf('.');
-    return dot >= 0 && dot < name.length() - 1 ? name.substring(dot + 1) : "";
   }
 
   private String probeContentType(Path path) {

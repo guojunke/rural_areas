@@ -22,10 +22,11 @@ public class AuthInterceptor implements HandlerInterceptor {
       "/api/user/getPages",
       "/api/user/getRole");
 
-  /** 监理角色可执行的日志上报写操作。 */
-  private static final Set<String> SUPERVISOR_WORKLOG_WRITES = Set.of(
+  /** 监理角色可执行的日志上报和通知单发起写操作。 */
+  private static final Set<String> SUPERVISOR_ALLOWED_WRITES = Set.of(
       "/api/worklog/submit",
-      "/api/worklog/resubmit");
+      "/api/worklog/resubmit",
+      "/api/supervisorNotice/issue");
 
   private final JwtService jwtService;
   private final SysUserService userService;
@@ -65,7 +66,7 @@ public class AuthInterceptor implements HandlerInterceptor {
         userId, user.getUsername(), user.getRoleId(), user.getProjectId(), user.getTenderId());
     CurrentUser.set(principal);
 
-    // 监理角色仅可执行监理日志上报；其他写操作仍拦截。
+    // 监理角色仅可执行监理日志上报和通知单发起；其他写操作仍拦截。
     if (principal.isSupervisor() && !isSupervisorAllowedRequest(request)) {
       writeForbidden(response);
       return false;
@@ -85,7 +86,7 @@ public class AuthInterceptor implements HandlerInterceptor {
 
   private boolean isSupervisorAllowedRequest(HttpServletRequest request) {
     return !isWriteRequest(request)
-        || SUPERVISOR_WORKLOG_WRITES.contains(request.getRequestURI());
+        || SUPERVISOR_ALLOWED_WRITES.contains(request.getRequestURI());
   }
 
   @Override

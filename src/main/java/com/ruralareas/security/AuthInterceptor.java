@@ -3,6 +3,7 @@ package com.ruralareas.security;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ruralareas.common.ApiResult;
 import io.jsonwebtoken.Claims;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.nio.charset.StandardCharsets;
@@ -17,10 +18,14 @@ public class AuthInterceptor implements HandlerInterceptor {
 
   public static final String TOKEN_HEADER = "token";
 
-  /** 使用 POST 但语义为查询的接口：监理只读时仍需放行。 */
+  /** 登录时写入的 HttpOnly Cookie，供 `<img src="/file/download">` 等无法带自定义头的场景使用。 */
+  public static final String TOKEN_COOKIE = "rural_token";
+
+  /** 使用 POST 但语义为查询/退出的接口：只读角色仍需放行。 */
   private static final Set<String> READ_ONLY_POSTS = Set.of(
       "/api/user/getPages",
-      "/api/user/getRole");
+      "/api/user/getRole",
+      "/api/user/logout");
 
   /** 监理角色可执行的日志上报、日志审核、通知单发起/审核和节点报验审核写操作。 */
   private static final Set<String> SUPERVISOR_ALLOWED_WRITES = Set.of(
@@ -54,6 +59,18 @@ public class AuthInterceptor implements HandlerInterceptor {
         token = auth.substring(7);
       }
     }
+    // 图片/链接等浏览器直发请求带不了自定义头，用登录时下发的 HttpOnly Cookie 兜底。
+    if (token == null || token.isBlank()) {
+      Cookie[] cookies = request.getCookies();
+      if (cookies != null) {
+        for (Cookie cookie : cookies) {
+          if (TOKEN_COOKIE.equals(cookie.getName())) {
+            token = cookie.getValue();
+            break;
+          }
+        }
+      }
+    }
     Claims claims = jwtService.parse(token);
     if (claims == null) {
       writeUnauthorized(response);
@@ -69,8 +86,10 @@ public class AuthInterceptor implements HandlerInterceptor {
         userId, user.getUsername(), user.getRoleId(), user.getProjectId(), user.getTenderId());
     CurrentUser.set(principal);
 
-    // 监理角色仅可执行监理日志上报、施工日志审核和通知单发起/审核；其他写操作仍拦截。
-    if (principal.isSupervisor() && !isSupervisorAllowedRequest(request)) {
+    // 写权限：超管与业主可写；施工单位完全只读；监理仅白名单写操作放行（日志上报/审核、通知单发起/审核、节点报验审核）。
+    // 前端隐藏入口仅为一层，这里强制兜底。
+    if (!principal.canWrite() && isWriteRequest(request)
+        && !(principal.isSupervisor() && isSupervisorAllowedRequest(request))) {
       writeForbidden(response);
       return false;
     }
@@ -102,7 +121,7 @@ public class AuthInterceptor implements HandlerInterceptor {
   }
 
   private void writeForbidden(HttpServletResponse response) throws Exception {
-    writeEnvelope(response, ApiResult.fail("403", "当前角色为只读，无法修改数据"));
+    writeEnvelope(response, ApiResult.fail("403", "当前角色只有查看权限，无法修改数据"));
   }
 
   private void writeEnvelope(HttpServletResponse response, ApiResult<?> result) throws Exception {

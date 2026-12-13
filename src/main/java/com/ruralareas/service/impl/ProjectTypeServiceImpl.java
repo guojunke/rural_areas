@@ -60,6 +60,7 @@ public class ProjectTypeServiceImpl implements ProjectTypeService {
   public List<ProjectTypeVo> byTender(Long tenderId) {
     requireTender(tenderId);
     ScopeFilter.checkProjectId(tenderMapper.selectById(tenderId).getProjectId());
+    ScopeFilter.checkTenderId(tenderId);
     return projectTypeMapper.selectList(new QueryWrapper<ProjectType>()
             .eq("tender_id", tenderId).orderByAsc("id"))
         .stream().map(this::toVo).toList();
@@ -186,7 +187,7 @@ public class ProjectTypeServiceImpl implements ProjectTypeService {
   @Transactional
   public void uploadImages(Long proTypeId, String category, MultipartFile[] files) {
     if (files == null || files.length == 0) {
-      throw new BizException("请选择要上传的图片");
+      throw new BizException("请选择要上传的文件");
     }
     ProjectType type = require(proTypeId);
     ScopeFilter.checkProjectId(type.getProjectId());
@@ -211,13 +212,13 @@ public class ProjectTypeServiceImpl implements ProjectTypeService {
         .orderByDesc("id")
         .last("LIMIT 1"));
     if (attachment == null) {
-      throw new BizException("图片不存在");
+      throw new BizException("附件不存在");
     }
     attachmentMapper.deleteById(attachment.getId());
     fileStorage.deleteStored(attachment.getStoredPath());
   }
 
-  /** category 只接受前端约定的 environment / drawing，避免外部传入任意 businessType。 */
+  /** category 只接受前端约定的 environment / drawing / recheck，避免外部传入任意 businessType。 */
   private String imageBusinessType(String category) {
     if ("environment".equalsIgnoreCase(category)) {
       return FileAttachment.BIZ_PROJECT_TYPE_ENVIRONMENT;
@@ -225,13 +226,17 @@ public class ProjectTypeServiceImpl implements ProjectTypeService {
     if ("drawing".equalsIgnoreCase(category)) {
       return FileAttachment.BIZ_PROJECT_TYPE_DRAWING;
     }
-    throw new BizException("未知图片类别");
+    if ("recheck".equalsIgnoreCase(category)) {
+      return FileAttachment.BIZ_PROJECT_TYPE_RECHECK;
+    }
+    throw new BizException("未知附件类别");
   }
 
   private List<String> imageBusinessTypes() {
     return List.of(FileAttachment.BIZ_PROJECT_TYPE_ICON,
         FileAttachment.BIZ_PROJECT_TYPE_ENVIRONMENT,
-        FileAttachment.BIZ_PROJECT_TYPE_DRAWING);
+        FileAttachment.BIZ_PROJECT_TYPE_DRAWING,
+        FileAttachment.BIZ_PROJECT_TYPE_RECHECK);
   }
 
   @Override
@@ -290,6 +295,7 @@ public class ProjectTypeServiceImpl implements ProjectTypeService {
     vo.setTypeName(ProcessItemDict.typeNameOf(type.getType()));
     vo.setEnvironmentImageList(fileStorage.fileNamesOf(FileAttachment.BIZ_PROJECT_TYPE_ENVIRONMENT, type.getId()));
     vo.setDrawingImageList(fileStorage.fileNamesOf(FileAttachment.BIZ_PROJECT_TYPE_DRAWING, type.getId()));
+    vo.setRecheckReportList(fileStorage.fileNamesOf(FileAttachment.BIZ_PROJECT_TYPE_RECHECK, type.getId()));
     return vo;
   }
 }

@@ -25,8 +25,8 @@ public final class CurrentUser {
    * <ul>
    *   <li>1 超级管理员：全量可见、可修改、可管理用户；</li>
    *   <li>2 业主：全量可见、可修改、可管理用户；</li>
-   *   <li>3 施工单位：仅本人标段可见、可修改；</li>
-   *   <li>4 监理：全量可见、只读。</li>
+   *   <li>3 施工单位：仅本人绑定标段可见、只读不可修改；</li>
+   *   <li>4 监理：仅本人绑定标段可见、只读不可修改。</li>
    * </ul>
    */
   public record Principal(Long userId, String username, Long roleId, Long projectId, Long tenderId) {
@@ -47,14 +47,14 @@ public final class CurrentUser {
       return roleId != null && roleId == 4L;
     }
 
-    /** 是否可查看全部数据：超管、业主、监理。 */
+    /** 是否可查看全部数据：仅超管与业主；施工单位、监理一律限定在本人绑定标段。 */
     public boolean canViewAll() {
-      return isSuperAdmin() || isOwner() || isSupervisor();
+      return isSuperAdmin() || isOwner();
     }
 
-    /** 是否可修改数据：除监理（只读）外的所有角色。 */
+    /** 是否可修改数据：仅超管(1)与业主(2)；施工单位(3)、监理(4)整站只读。 */
     public boolean canWrite() {
-      return roleId != null && !isSupervisor();
+      return isSuperAdmin() || isOwner();
     }
 
     /** 是否可管理用户：超管与业主。 */

@@ -76,16 +76,17 @@ pc 的删除是 `/api/user/delete/${id}` 路径参数，本系统改为请求体
 | --- | --- | --- | --- | --- |
 | 1 | 超级管理员 | 全部 | 可修改 | 可（含设置超管） |
 | 2 | 业主 | 全部 | 可修改 | 可（不可设置超管） |
-| 3 | 施工单位 | 仅本人绑定标段 | 仅本人标段可修改 | 否 |
-| 4 | 监理 | 全部 | 只读（所有写请求被入口拦截） | 否 |
+| 3 | 施工单位 | 仅本人绑定标段 | 只读（所有写请求被入口拦截） | 否 |
+| 4 | 监理 | 仅本人绑定标段 | 只读（所有写请求被入口拦截） | 否 |
 
-超管/业主/监理无需绑定项目区；施工单位必须绑定标段。用户管理仅超管与业主可操作。
+超管/业主无需绑定项目区；施工单位与监理必须绑定标段才能看到本标段数据，未绑定时列表为空。用户管理仅超管与业主可操作。
+现场影音与规范政策文件按原设计仍为全局模块，不挂标段；其余业务数据及附件下载均按标段隔离。
 
 ### 2.2 项目区 `project`
 | 方法 | 路径 | 请求 | data |
 | --- | --- | --- | --- |
 | GET | `/api/project/getProjectList` | 无 | `[{id, projectName}]` |
-| GET | `/api/project/getBackendProjectIndex` | `{projectId?, tenderId?}` | `[{id, projectName, standards, title, company, leader, phone, tenderList:[{id, tenderName, company, leader, phone, standards, title, description, projectTypeList:[{id, name, standards, description, quantity, contractPrice, type, typeName, dimension, longitude, environmentImageList, drawingImageList}]}]}]` |
+| GET | `/api/project/getBackendProjectIndex` | `{projectId?, tenderId?}` | `[{id, projectName, standards, title, company, leader, phone, tenderList:[{id, tenderName, company, leader, phone, standards, title, description, projectTypeList:[{id, name, standards, description, quantity, contractPrice, type, typeName, dimension, longitude, environmentImageList, drawingImageList, recheckReportList}]}]}]` |
 | POST | `/api/project/add` | `{projectName}` | `null` |
 | POST | `/api/project/update` | `{id, projectName}` | `null` |
 | POST | `/api/project/delete` | `{id}` | `null` |
@@ -106,16 +107,16 @@ pc 的删除是 `/api/user/delete/${id}` 路径参数，本系统改为请求体
 | 方法 | 路径 | 请求 | data |
 | --- | --- | --- | --- |
 | GET | `/api/projectType/getAllProjectType` | 无 | `{"WELL":"井","ROAD":"路","BRIDGE":"桥","DAM":"坝","POOL":"塘","GREEN":"绿化","ELEC":"电","SMART":"智能","OTHER":"其他"}` |
-| GET | `/api/projectType/getByTenderId` | `{tenderId}` | `[{id, type, typeName, name, standards, quantity, contractPrice, description, dimension, longitude, environmentImageList, drawingImageList}]` |
+| GET | `/api/projectType/getByTenderId` | `{tenderId}` | `[{id, type, typeName, name, standards, quantity, contractPrice, description, dimension, longitude, environmentImageList, drawingImageList, recheckReportList}]` |
 | POST | `/api/projectType/add` | `{type, name, standards, quantity, contractPrice, description, dimension, longitude, tenderId, projectId}` | 新增工程量 id |
 | POST | `/api/projectType/update` | 同上 + `{id}` | `null` |
 | POST | `/api/projectType/delete` | `{id}` | `null` |
 | GET | `/api/projectType/getPositionIconList` | `{projectId?, tenderId?, type?}` | `[{id, projectName, tendersVoList:[{tenderId, tenderName, projectTypePositionList:[{id, name, standards, type, dimension, longitude, roadIconList:[fileName]}]}]}]` |
 | POST | `/api/projectType/uploadPositionIcon` | multipart：`files` + `{projectId, tenderId, proTypeId, typeName, type}` | `null` |
-| POST | `/api/projectType/uploadImages` | multipart：`files` + `{proTypeId, category:'environment'\|'drawing'}` | `null` |
-| POST | `/api/projectType/deleteImage` | `{proTypeId, category:'environment'\|'drawing', fileName}` | `null` |
+| POST | `/api/projectType/uploadImages` | multipart：`files` + `{proTypeId, category:'environment'\|'drawing'\|'recheck'}` | `null` |
+| POST | `/api/projectType/deleteImage` | `{proTypeId, category:'environment'\|'drawing'\|'recheck', fileName}` | `null` |
 
-新增/编辑表单按工程类型显示不同字段：坝=名称+合同规格(米)；路=名称+合同规格(路宽,米)+工程量；桥=名称+桥宽(米)+桥长(米)；井/塘/绿化/其他=仅名称。所有类型均可填写经纬度（`dimension` 为经度、`longitude` 为纬度，沿用旧系统列名，均为选填字符串），并可上传多张环境图片与图纸图片，附件落在 `file_attachment`，业务类型分别为 `project_type_environment` / `project_type_drawing`，无需新增数据库列。
+新增/编辑表单按工程类型显示不同字段：坝=名称+合同规格(米)；路=名称+合同规格(路宽,米)+工程量；桥=名称+桥宽(米)+桥长(米)；井/塘/绿化/其他=仅名称。所有类型均可填写经纬度（`dimension` 为经度、`longitude` 为纬度，沿用旧系统列名，均为选填字符串），并可上传多张环境图片、图纸图片和复验报告（文件或图片均可），附件落在 `file_attachment`，业务类型分别为 `project_type_environment` / `project_type_drawing` / `project_type_recheck`，无需新增数据库列。复验报告列表字段为 `recheckReportList`。
 
 pc 的 `/projectType/update` 把整行数据混进 FormData 一起提交，本系统只接收表单自身字段，多余的行数据不再回传。
 上传接口的文件部件统一用**同名多部件 `files`**（不是 `files[]`，也不是 pc 的 `file0..fileN` / `file1..fileN`），后端对应 `@RequestParam("files") MultipartFile[] files`。

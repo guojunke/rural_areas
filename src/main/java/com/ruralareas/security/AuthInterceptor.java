@@ -22,10 +22,11 @@ public class AuthInterceptor implements HandlerInterceptor {
       "/api/user/getPages",
       "/api/user/getRole");
 
-  /** 监理角色可执行的日志上报和通知单发起写操作。 */
+  /** 监理角色可执行的日志上报、日志审核和通知单发起写操作。 */
   private static final Set<String> SUPERVISOR_ALLOWED_WRITES = Set.of(
       "/api/worklog/submit",
       "/api/worklog/resubmit",
+      "/api/worklog/review",
       "/api/supervisorNotice/issue");
 
   private final JwtService jwtService;
@@ -66,7 +67,7 @@ public class AuthInterceptor implements HandlerInterceptor {
         userId, user.getUsername(), user.getRoleId(), user.getProjectId(), user.getTenderId());
     CurrentUser.set(principal);
 
-    // 监理角色仅可执行监理日志上报和通知单发起；其他写操作仍拦截。
+    // 监理角色仅可执行监理日志上报、施工日志审核和通知单发起；其他写操作仍拦截。
     if (principal.isSupervisor() && !isSupervisorAllowedRequest(request)) {
       writeForbidden(response);
       return false;

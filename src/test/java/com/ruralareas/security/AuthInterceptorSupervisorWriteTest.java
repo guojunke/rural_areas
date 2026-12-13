@@ -43,6 +43,13 @@ class AuthInterceptorSupervisorWriteTest {
     }
 
     @Test
+    void supervisorCanReviewNodeApprovalOnly() throws Exception {
+        assertTrue(allowed(request("POST", "/api/nodeApproval/review")));
+        assertFalse(allowed(request("POST", "/api/nodeApproval/submit")));
+        assertFalse(allowed(request("POST", "/api/nodeApproval/resubmit")));
+    }
+
+    @Test
     void supervisorCannotWriteOtherEndpoints() throws Exception {
         assertFalse(allowed(request("POST", "/api/supervisorNotice/reply")));
         assertFalse(allowed(request("POST", "/api/supervisorNotice/resubmit")));

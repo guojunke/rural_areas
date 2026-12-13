@@ -22,13 +22,14 @@ public class AuthInterceptor implements HandlerInterceptor {
       "/api/user/getPages",
       "/api/user/getRole");
 
-  /** 监理角色可执行的日志上报、日志审核和通知单发起/审核写操作。 */
+  /** 监理角色可执行的日志上报、日志审核、通知单发起/审核和节点报验审核写操作。 */
   private static final Set<String> SUPERVISOR_ALLOWED_WRITES = Set.of(
       "/api/worklog/submit",
       "/api/worklog/resubmit",
       "/api/worklog/review",
       "/api/supervisorNotice/issue",
-      "/api/supervisorNotice/review");
+      "/api/supervisorNotice/review",
+      "/api/nodeApproval/review");
 
   private final JwtService jwtService;
   private final SysUserService userService;

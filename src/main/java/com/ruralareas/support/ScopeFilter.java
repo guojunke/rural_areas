@@ -9,8 +9,8 @@ import com.ruralareas.security.CurrentUser;
  *
  * <p>角色规则：
  * <ul>
- *   <li>超级管理员(1)、业主(2)、监理(4)：可见全部数据，请求值原样透传，null 表示不过滤；</li>
- *   <li>施工单位(3)：只能访问本人绑定的标段，强制回填本人 tenderId/projectId；
+ *   <li>超级管理员(1)、业主(2)：可见全部数据，请求值原样透传，null 表示不过滤；</li>
+ *   <li>施工单位(3)、监理(4)：只能访问本人绑定的标段，强制回填本人 tenderId/projectId；
  *       传了与本人绑定不一致的标段/项目区一律拒绝，未绑定标段则无数据可见。</li>
  * </ul>
  *
@@ -18,6 +18,9 @@ import com.ruralareas.security.CurrentUser;
  * 本类只负责"看哪些数据"，两者互不替代。
  */
 public final class ScopeFilter {
+
+  /** 只读角色未绑定标段时使用的哨兵值：任何真实业务 id 都不会命中，页面得到空数据而非报错。 */
+  private static final Long NO_DATA_ID = -1L;
 
   private ScopeFilter() {
   }
@@ -44,16 +47,17 @@ public final class ScopeFilter {
     if (principal.canViewAll()) {
       return new Scope(requestedProjectId, requestedTenderId);
     }
-    // 施工单位：只看本人标段，未绑定标段时不能退化成"看全部"。
-    if (principal.tenderId() == null) {
-      throw new BizException("当前账号未绑定标段，无数据可见");
-    }
-    if (requestedTenderId != null && !principal.tenderId().equals(requestedTenderId)) {
+    // 只读角色（施工单位/监理）：先看显式请求是否越权，再强制回填本人标段。
+    if (requestedTenderId != null && !requestedTenderId.equals(principal.tenderId())) {
       throw new BizException("无权访问该标段");
     }
     if (requestedProjectId != null && principal.projectId() != null
         && !principal.projectId().equals(requestedProjectId)) {
       throw new BizException("无权访问该项目区");
+    }
+    if (principal.tenderId() == null) {
+      // 未绑定标段时不能退化成"看全部"；用不可能命中的 id 返回空集合。
+      return new Scope(NO_DATA_ID, NO_DATA_ID);
     }
     return new Scope(principal.projectId(), principal.tenderId());
   }
@@ -71,6 +75,26 @@ public final class ScopeFilter {
       throw new BizException("无权访问该标段");
     }
     return requestedTenderId;
+  }
+
+  /**
+   * 严格校验某个资源的标段归属：只读角色必须命中本人标段，null 视为无权。
+   * 与 {@link #checkTenderId(Long)} 不同，本方法用于附件下载等不能放空的资源。
+   */
+  public static void requireTenderAccess(Long tenderId) {
+    CurrentUser.Principal principal = principal();
+    if (principal.canViewAll()) {
+      return;
+    }
+    if (tenderId == null || principal.tenderId() == null
+        || !principal.tenderId().equals(tenderId)) {
+      throw new BizException("无权访问该标段数据");
+    }
+  }
+
+  /** 当前主体是否可查看全部数据。 */
+  public static boolean canViewAll() {
+    return principal().canViewAll();
   }
 
   /** 按标段归属校验（新增、编辑时先按 tenderId 反查其 projectId）。 */

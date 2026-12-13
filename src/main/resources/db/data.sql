@@ -7,7 +7,7 @@ INSERT INTO `sys_role` (`id`, `role_name`, `remark`)
 VALUES (1, '超级管理员', '可见全部数据，可修改，可管理用户'),
        (2, '业主', '可见全部数据，可修改，可管理用户'),
        (3, '施工单位', '仅可见并可修改本人绑定标段的数据'),
-       (4, '监理', '可见全部数据，只读不可修改')
+       (4, '监理', '仅可见本人绑定标段数据，只读不可修改')
 ON DUPLICATE KEY UPDATE `role_name` = VALUES(`role_name`), `remark` = VALUES(`remark`);
 
 -- 通知单类型（pc 由 /notice/getAllNoticeType 返回字符串数组）

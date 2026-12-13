@@ -7,8 +7,13 @@ import com.ruralareas.dto.ApiDtos.PasswordResetRequest;
 import com.ruralareas.dto.ApiDtos.UserCreateRequest;
 import com.ruralareas.dto.ApiDtos.UserPageRequest;
 import com.ruralareas.dto.ApiDtos.UserUpdateRequest;
+import com.ruralareas.security.AuthInterceptor;
 import com.ruralareas.service.SysUserService;
+import com.ruralareas.vo.LoginVo;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,8 +30,28 @@ public class UserController {
   }
 
   @PostMapping("/login")
-  public ApiResult<?> login(@Valid @RequestBody LoginRequest request) {
-    return ApiResult.ok(userService.login(request));
+  public ApiResult<?> login(@Valid @RequestBody LoginRequest request, HttpServletResponse response) {
+    LoginVo vo = userService.login(request);
+    // <img>/<a> 直链无法带 token 头；HttpOnly Cookie 只用于 /file/download 的鉴权兜底。
+    ResponseCookie cookie = ResponseCookie.from(AuthInterceptor.TOKEN_COOKIE, vo.getToken())
+        .httpOnly(true)
+        .path("/")
+        .sameSite("Lax")
+        .build();
+    response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+    return ApiResult.ok(vo);
+  }
+
+  @PostMapping("/logout")
+  public ApiResult<Void> logout(HttpServletResponse response) {
+    ResponseCookie cookie = ResponseCookie.from(AuthInterceptor.TOKEN_COOKIE, "")
+        .httpOnly(true)
+        .path("/")
+        .sameSite("Lax")
+        .maxAge(0)
+        .build();
+    response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+    return ApiResult.ok();
   }
 
   @PostMapping("/getPages")

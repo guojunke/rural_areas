@@ -168,15 +168,19 @@ public class SysUserServiceImpl implements SysUserService {
     if (roleMapper.selectById(roleId) == null) {
       throw new BizException("角色不存在");
     }
-    // 超管(1)/业主(2)/监理(4)可见全部，无需绑定；施工单位(3)必须绑定标段。
-    if (roleId == 1L || roleId == 2L || roleId == 4L) {
+    // 超管(1)/业主(2)可见全部，无需绑定；施工单位(3)与监理(4)只能看本人标段，必须绑定。
+    if (roleId == 1L || roleId == 2L) {
       return;
     }
-    if (roleId == 3L && tenderId == null) {
-      throw new BizException("施工单位必须绑定标段");
+    if (roleId != 3L && roleId != 4L) {
+      throw new BizException("未知角色");
+    }
+    String roleName = roleId == 3L ? "施工单位" : "监理";
+    if (tenderId == null) {
+      throw new BizException(roleName + "必须绑定标段");
     }
     if (projectId == null) {
-      throw new BizException("施工单位必须绑定项目区");
+      throw new BizException(roleName + "必须绑定项目区");
     }
     Project project = projectMapper.selectById(projectId);
     if (project == null) {

@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS `sys_user` (
   `password`     VARCHAR(100) NOT NULL COMMENT 'BCrypt 密文',
   `role_id`      BIGINT       NOT NULL COMMENT '角色 id',
   `project_id`   BIGINT       DEFAULT NULL COMMENT '绑定项目区，超管可为空',
-  `tender_id`    BIGINT       DEFAULT NULL COMMENT '绑定标段',
+  `tender_id`    BIGINT       DEFAULT NULL COMMENT '绑定标段；施工单位与监理必填，决定其可见数据范围',
   `status`       TINYINT      NOT NULL DEFAULT 1 COMMENT '1 启用 0 停用',
   `gmt_create`   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `gmt_modified` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

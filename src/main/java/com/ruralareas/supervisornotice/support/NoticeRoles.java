@@ -79,7 +79,18 @@ public final class NoticeRoles {
      * @return 是否可审核
      */
     public static boolean canReview(Long roleId) {
-        return roleId != null && (roleId == ROLE_SUPERVISION || roleId == ROLE_ADMIN);
+        return roleId != null && roleId == ROLE_SUPERVISION;
+    }
+
+    /**
+     * 判断角色是否可看到通知单菜单。
+     *
+     * @param roleId 角色 id
+     * @return 是否可见
+     */
+    public static boolean canView(Long roleId) {
+        return roleId != null
+            && (roleId == ROLE_OWNER || roleId == ROLE_CONSTRUCTION || roleId == ROLE_SUPERVISION);
     }
 
     /**
@@ -125,7 +136,7 @@ public final class NoticeRoles {
         if (roleId != null && roleId == ROLE_OWNER) {
             return List.of(STATUS_APPROVED);
         }
-        if (canIssue(roleId) || canReply(roleId) || canReview(roleId)) {
+        if (canView(roleId)) {
             return null;
         }
         throw new BizException("无权查看该通知单");

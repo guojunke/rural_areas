@@ -2,6 +2,7 @@ package com.ruralareas.worklog.service.impl;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -87,12 +88,10 @@ class WorkLogVisibilityTest {
     }
 
     @Test
-    void adminListIncludesBothPendingKinds() throws Exception {
-        String sql = rendered(listFilter(WorkLogRoles.ROLE_ADMIN, 10L));
-        assertTrue(sql.contains("approved"), sql);
-        assertTrue(sql.contains("pending"), sql);
-        assertTrue(sql.contains("construction"), sql);
-        assertTrue(sql.contains("supervision"), sql);
+    void adminHasNoWorkLogMenu() throws Exception {
+        assertTrue(WorkLogRoles.visibleKinds(WorkLogRoles.ROLE_ADMIN).isEmpty());
+        assertThrows(InvocationTargetException.class,
+            () -> listFilter(WorkLogRoles.ROLE_ADMIN, 10L));
     }
 
     @Test

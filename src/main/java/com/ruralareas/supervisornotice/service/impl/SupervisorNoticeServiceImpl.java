@@ -70,8 +70,14 @@ public class SupervisorNoticeServiceImpl implements SupervisorNoticeService {
     public PermissionVo permissions() {
         CurrentUser.Principal user = NoticeRoles.requireUser();
         Long roleId = user.roleId();
+        long unreadCount = 0L;
+        if (NoticeRoles.canReview(roleId)) {
+            unreadCount = count(NoticeRoles.STATUS_REPLIED);
+        } else if (NoticeRoles.canReply(roleId)) {
+            unreadCount = count(NoticeRoles.STATUS_PENDING);
+        }
         return new PermissionVo(NoticeRoles.canIssue(roleId), NoticeRoles.canReply(roleId),
-            NoticeRoles.canReview(roleId));
+            NoticeRoles.canReview(roleId), NoticeRoles.canView(roleId), unreadCount);
     }
 
     @Override
@@ -218,6 +224,12 @@ public class SupervisorNoticeServiceImpl implements SupervisorNoticeService {
         if (statuses != null) {
             wrapper.in("status", statuses);
         }
+    }
+
+    private long count(String status) {
+        QueryWrapper<SupervisorNotice> wrapper = new QueryWrapper<>();
+        wrapper.eq("status", status);
+        return mNoticeMapper.selectCount(wrapper);
     }
 
     private void checkVisible(SupervisorNotice notice, Long roleId) {

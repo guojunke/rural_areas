@@ -67,7 +67,10 @@ public class WorkLogServiceImpl implements WorkLogService {
     @Override
     public PermissionVo permissions() {
         CurrentUser.Principal user = WorkLogRoles.requireUser();
-        return new PermissionVo(WorkLogRoles.submitKinds(user.roleId()), WorkLogRoles.reviewKinds(user.roleId()));
+        Map<String, Long> unreadCounts = unreadCounts(user);
+        return new PermissionVo(WorkLogRoles.submitKinds(user.roleId()),
+            WorkLogRoles.reviewKinds(user.roleId()), WorkLogRoles.visibleKinds(user.roleId()),
+            unreadCounts);
     }
 
     @Override
@@ -219,7 +222,7 @@ public class WorkLogServiceImpl implements WorkLogService {
             wrapper.and(item -> item.eq("kind", WorkLogRoles.KIND_CONSTRUCTION)
                 .or()
                 .eq("kind", WorkLogRoles.KIND_SUPERVISION).eq("reporter_id", user.userId()));
-        } else if (roleId == WorkLogRoles.ROLE_OWNER || roleId == WorkLogRoles.ROLE_ADMIN) {
+        } else if (roleId == WorkLogRoles.ROLE_OWNER) {
             // 与 checkVisible() 保持一致：已通过的全部可见，待审核仅本人可审核的类型可见
             List<String> reviewKinds = WorkLogRoles.reviewKinds(roleId);
             wrapper.and(item -> {
@@ -245,7 +248,7 @@ public class WorkLogServiceImpl implements WorkLogService {
             visible = WorkLogRoles.KIND_CONSTRUCTION.equals(log.getKind())
                 || (WorkLogRoles.KIND_SUPERVISION.equals(log.getKind())
                     && user.userId().equals(log.getReporterId()));
-        } else if (roleId == WorkLogRoles.ROLE_OWNER || roleId == WorkLogRoles.ROLE_ADMIN) {
+        } else if (roleId == WorkLogRoles.ROLE_OWNER) {
             visible = WorkLogRoles.STATUS_APPROVED.equals(log.getStatus())
                 || (WorkLogRoles.STATUS_PENDING.equals(log.getStatus())
                     && WorkLogRoles.canReview(roleId, log.getKind()));
@@ -255,6 +258,35 @@ public class WorkLogServiceImpl implements WorkLogService {
         if (!visible) {
             throw new BizException("无权查看该日志");
         }
+    }
+
+    private Map<String, Long> unreadCounts(CurrentUser.Principal user) {
+        Map<String, Long> result = new HashMap<>();
+        result.put(WorkLogRoles.KIND_CONSTRUCTION, 0L);
+        result.put(WorkLogRoles.KIND_SUPERVISION, 0L);
+        long roleId = user.roleId() == null ? -1L : user.roleId();
+        if (roleId == WorkLogRoles.ROLE_OWNER) {
+            result.put(WorkLogRoles.KIND_SUPERVISION,
+                count(WorkLogRoles.KIND_SUPERVISION, WorkLogRoles.STATUS_PENDING, null));
+        } else if (roleId == WorkLogRoles.ROLE_SUPERVISION) {
+            result.put(WorkLogRoles.KIND_CONSTRUCTION,
+                count(WorkLogRoles.KIND_CONSTRUCTION, WorkLogRoles.STATUS_PENDING, null));
+            result.put(WorkLogRoles.KIND_SUPERVISION,
+                count(WorkLogRoles.KIND_SUPERVISION, WorkLogRoles.STATUS_REJECTED, user.userId()));
+        } else if (roleId == WorkLogRoles.ROLE_CONSTRUCTION) {
+            result.put(WorkLogRoles.KIND_CONSTRUCTION,
+                count(WorkLogRoles.KIND_CONSTRUCTION, WorkLogRoles.STATUS_REJECTED, user.userId()));
+        }
+        return result;
+    }
+
+    private long count(String kind, String status, Long reporterId) {
+        QueryWrapper<WorkLog> wrapper = new QueryWrapper<>();
+        wrapper.eq("kind", kind).eq("status", status);
+        if (reporterId != null) {
+            wrapper.eq("reporter_id", reporterId);
+        }
+        return mWorkLogMapper.selectCount(wrapper);
     }
 
     private PageResult<ListItemVo> toPage(IPage<WorkLog> page, boolean latestEntry) {

@@ -33,6 +33,11 @@ class AuthInterceptorSupervisorWriteTest {
     }
 
     @Test
+    void supervisorCanReviewSupervisorNotice() throws Exception {
+        assertTrue(allowed(request("POST", "/api/supervisorNotice/review")));
+    }
+
+    @Test
     void supervisorCanReviewWorkLog() throws Exception {
         assertTrue(allowed(request("POST", "/api/worklog/review")));
     }
@@ -41,7 +46,6 @@ class AuthInterceptorSupervisorWriteTest {
     void supervisorCannotWriteOtherEndpoints() throws Exception {
         assertFalse(allowed(request("POST", "/api/supervisorNotice/reply")));
         assertFalse(allowed(request("POST", "/api/supervisorNotice/resubmit")));
-        assertFalse(allowed(request("POST", "/api/supervisorNotice/review")));
     }
 
     private static MockHttpServletRequest request(String method, String uri) {

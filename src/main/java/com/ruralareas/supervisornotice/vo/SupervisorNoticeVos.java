@@ -18,8 +18,11 @@ public final class SupervisorNoticeVos {
      * @param canIssue 是否可发起
      * @param canReply 是否可回复
      * @param canReview 是否可审核
+     * @param menuVisible 是否显示菜单
+     * @param unreadCount 未读数量
      */
-    public record PermissionVo(boolean canIssue, boolean canReply, boolean canReview) {
+    public record PermissionVo(boolean canIssue, boolean canReply, boolean canReview,
+                               boolean menuVisible, long unreadCount) {
     }
 
     /**

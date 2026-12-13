@@ -60,6 +60,7 @@ public class ProjectTypeServiceImpl implements ProjectTypeService {
   public List<ProjectTypeVo> byTender(Long tenderId) {
     requireTender(tenderId);
     ScopeFilter.checkProjectId(tenderMapper.selectById(tenderId).getProjectId());
+    ScopeFilter.checkTenderId(tenderId);
     return projectTypeMapper.selectList(new QueryWrapper<ProjectType>()
             .eq("tender_id", tenderId).orderByAsc("id"))
         .stream().map(this::toVo).toList();

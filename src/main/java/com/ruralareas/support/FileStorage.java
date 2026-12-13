@@ -141,6 +141,19 @@ public class FileStorage {
     throw new BizException("文件不存在");
   }
 
+  /**
+   * 按对外下载名查找附件字典记录，供下载接口做标段归属校验。
+   * 同名文件以最新一条为准，与 {@link #loadByFileName(String)} 的解析顺序保持一致。
+   */
+  public FileAttachment findAttachmentByFileName(String fileName) {
+    if (fileName == null || fileName.isBlank()) {
+      return null;
+    }
+    return fileAttachmentMapper.selectOne(new QueryWrapper<FileAttachment>()
+        .eq("file_name", safeDownloadName(fileName))
+        .orderByDesc("id").last("LIMIT 1"));
+  }
+
   /** 某业务对象下的全部文件名，供列表接口的 fileNameList / roadIconList 使用。 */
   public List<String> fileNamesOf(String businessType, Long businessId) {
     if (businessType == null || businessType.isBlank() || businessId == null) {

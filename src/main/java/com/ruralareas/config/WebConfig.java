@@ -22,9 +22,9 @@ public class WebConfig implements WebMvcConfigurer {
   public void addInterceptors(InterceptorRegistry registry) {
     registry.addInterceptor(authInterceptor)
         .addPathPatterns("/**")
+        // /file/download 必须鉴权：附件同样属于标段数据，不能再匿名下载。
         .excludePathPatterns(
             "/api/user/login",
-            "/file/download",
             "/error");
   }
 

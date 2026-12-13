@@ -60,8 +60,9 @@ public class AuthInterceptor implements HandlerInterceptor {
         userId, user.getUsername(), user.getRoleId(), user.getProjectId(), user.getTenderId());
     CurrentUser.set(principal);
 
-    // 监理（只读角色）：拦截所有写操作；GET 与查询类 POST 放行。
-    if (principal.isSupervisor() && isWriteRequest(request)) {
+    // 只读角色（施工单位、监理）：拦截所有写操作；GET 与查询类 POST 放行。
+    // 写权限以 Principal.canWrite() 为准（仅超管、业主可写），前端隐藏入口仅为一层，这里强制兜底。
+    if (!principal.canWrite() && isWriteRequest(request)) {
       writeForbidden(response);
       return false;
     }
@@ -88,7 +89,7 @@ public class AuthInterceptor implements HandlerInterceptor {
   }
 
   private void writeForbidden(HttpServletResponse response) throws Exception {
-    writeEnvelope(response, ApiResult.fail("403", "当前角色为只读，无法修改数据"));
+    writeEnvelope(response, ApiResult.fail("403", "当前角色只有查看权限，无法修改数据"));
   }
 
   private void writeEnvelope(HttpServletResponse response, ApiResult<?> result) throws Exception {

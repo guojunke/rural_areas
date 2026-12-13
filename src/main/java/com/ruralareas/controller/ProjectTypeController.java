@@ -70,7 +70,7 @@ public class ProjectTypeController {
     return ApiResult.ok();
   }
 
-  /** 工程量环境图片 / 图纸图片，支持一次 multipart 上传多张。 */
+  /** 工程量环境图片 / 图纸图片 / 复验报告，支持一次 multipart 上传多个文件。 */
   @PostMapping("/uploadImages")
   public ApiResult<Void> uploadImages(@RequestParam("files") MultipartFile[] files,
       @RequestParam Long proTypeId,

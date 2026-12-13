@@ -91,7 +91,8 @@ public class SupervisorNoticeController {
     @PostMapping("/issue")
     public ApiResult<?> issue(@Valid @ModelAttribute IssueRequest request,
                               @RequestParam(value = "files", required = false) MultipartFile[] files) {
-        return ApiResult.ok(mNoticeService.issue(request.title(), request.content(), files));
+        return ApiResult.ok(mNoticeService.issue(request.title(), request.content(),
+            request.tenderId(), request.proType(), request.proTypeId(), files));
     }
 
     /**

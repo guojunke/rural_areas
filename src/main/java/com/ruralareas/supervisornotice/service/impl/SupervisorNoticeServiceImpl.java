@@ -101,7 +101,8 @@ public class SupervisorNoticeServiceImpl implements SupervisorNoticeService {
 
     @Override
     @Transactional
-    public Long issue(String title, String content, MultipartFile[] files) {
+    public Long issue(String title, String content, Long tenderId, String proType, Long proTypeId,
+                      MultipartFile[] files) {
         CurrentUser.Principal user = NoticeRoles.requireUser();
         NoticeRoles.requireIssuer(user.roleId());
         checkFiles(files);
@@ -112,6 +113,9 @@ public class SupervisorNoticeServiceImpl implements SupervisorNoticeService {
         notice.setIssuerName(user.username());
         notice.setRoleId(user.roleId());
         notice.setStatus(NoticeRoles.STATUS_PENDING);
+        notice.setTenderId(tenderId);
+        notice.setProType(proType == null || proType.isBlank() ? null : proType.trim());
+        notice.setProTypeId(proTypeId);
         notice.setCurrentEntryId(0L);
         notice.setLastSubmitAt(LocalDateTime.now());
         mNoticeMapper.insert(notice);

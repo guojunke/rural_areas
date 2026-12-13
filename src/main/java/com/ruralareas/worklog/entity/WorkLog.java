@@ -22,6 +22,12 @@ public class WorkLog {
     private Long reporterId;
     private String reporterName;
     private Long roleId;
+    /** 打印归档：标段 id（可选，移动端上报时写入）。 */
+    private Long tenderId;
+    /** 打印归档：工程类型编码（可选）。 */
+    private String proType;
+    /** 打印归档：工程量 id（可选）。 */
+    private Long proTypeId;
     private String status;
     private Long currentEntryId;
     private LocalDateTime lastSubmitAt;
@@ -77,6 +83,30 @@ public class WorkLog {
 
     public void setRoleId(Long roleId) {
         this.roleId = roleId;
+    }
+
+    public Long getTenderId() {
+        return tenderId;
+    }
+
+    public void setTenderId(Long tenderId) {
+        this.tenderId = tenderId;
+    }
+
+    public String getProType() {
+        return proType;
+    }
+
+    public void setProType(String proType) {
+        this.proType = proType;
+    }
+
+    public Long getProTypeId() {
+        return proTypeId;
+    }
+
+    public void setProTypeId(Long proTypeId) {
+        this.proTypeId = proTypeId;
     }
 
     public String getStatus() {

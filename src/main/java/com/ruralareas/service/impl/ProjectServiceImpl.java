@@ -238,6 +238,7 @@ public class ProjectServiceImpl implements ProjectService {
     vo.setTypeName(ProcessItemDict.typeNameOf(type.getType()));
     vo.setEnvironmentImageList(fileStorage.fileNamesOf(FileAttachment.BIZ_PROJECT_TYPE_ENVIRONMENT, type.getId()));
     vo.setDrawingImageList(fileStorage.fileNamesOf(FileAttachment.BIZ_PROJECT_TYPE_DRAWING, type.getId()));
+    vo.setRecheckReportList(fileStorage.fileNamesOf(FileAttachment.BIZ_PROJECT_TYPE_RECHECK, type.getId()));
     return vo;
   }
 }

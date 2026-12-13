@@ -40,6 +40,9 @@ public class ProjectTypeVo {
   /** 图纸图片文件名列表，支持多张。 */
   private List<String> drawingImageList = new ArrayList<>();
 
+  /** 复验报告附件文件名列表，支持文件与图片。 */
+  private List<String> recheckReportList = new ArrayList<>();
+
   /** 经度，沿用旧系统列名 dimension。 */
   private String dimension;
 
@@ -127,6 +130,14 @@ public class ProjectTypeVo {
 
   public void setDrawingImageList(List<String> drawingImageList) {
     this.drawingImageList = drawingImageList;
+  }
+
+  public List<String> getRecheckReportList() {
+    return recheckReportList;
+  }
+
+  public void setRecheckReportList(List<String> recheckReportList) {
+    this.recheckReportList = recheckReportList;
   }
 
   public String getDimension() {

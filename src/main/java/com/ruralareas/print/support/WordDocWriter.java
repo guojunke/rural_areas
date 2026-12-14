@@ -4,30 +4,46 @@ import com.ruralareas.print.vo.PrintVos.DocEntryVo;
 import com.ruralareas.print.vo.PrintVos.DocRecordVo;
 import com.ruralareas.support.FileStorage;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.math.BigInteger;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import javax.imageio.ImageIO;
 import org.apache.poi.util.Units;
+import org.apache.poi.wp.usermodel.HeaderFooterType;
 import org.apache.poi.xwpf.usermodel.BreakType;
 import org.apache.poi.xwpf.usermodel.ParagraphAlignment;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
+import org.apache.poi.xwpf.usermodel.XWPFHeader;
+import org.apache.poi.xwpf.usermodel.XWPFFooter;
 import org.apache.poi.xwpf.usermodel.XWPFParagraph;
 import org.apache.poi.xwpf.usermodel.XWPFRun;
 import org.apache.poi.xwpf.usermodel.XWPFTable;
 import org.apache.poi.xwpf.usermodel.XWPFTableCell;
 import org.apache.poi.xwpf.usermodel.XWPFTableRow;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTBorder;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTInd;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTShd;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTSimpleField;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTTcMar;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.STBorder;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.STShd;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.STTblWidth;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Component;
 
 /**
- * 打印资料 Word 文档生成：按时间正序输出日期、内容、图片，每页最多 4 张图片。
+ * 工程资料 Word 归档排版：深蓝主色 + 暖金点缀的专业简约风格。
  *
- * <p>图片以 2 列 × 2 行表格排版，图片计数在整个文档内共享，满 4 张即分页，
- * 单条生成与批量生成都遵守同一规则；图片字节来自 {@link FileStorage}，与 /file/download 同源。
+ * <p>版面结构：页眉品牌线、封面标题区与资料概览、每条记录独立卡片（类别色签 + 标题 +
+ * 元信息 + 时间轴内容 + 带编号的图片网格）、页脚自动页码。图片计数整篇共享，
+ * 满 4 张即分页，单条与批量生成都保证每页最多 4 张图片。
  *
  * @author AI-Generated
  */
@@ -36,12 +52,20 @@ public class WordDocWriter {
 
     private static final Logger log = LoggerFactory.getLogger(WordDocWriter.class);
 
-    /** 每页图片上限，需求约定 4 张。 */
     private static final int IMAGES_PER_PAGE = 4;
     private static final int TABLE_COLUMNS = 2;
-    /** 表格内单张图片最大宽度（像素，96 DPI）。 */
-    private static final int IMAGE_MAX_WIDTH = 230;
-    private static final int IMAGE_MAX_HEIGHT = 150;
+
+    /* 设计语言：沉稳工程蓝 + 暖金点缀 + 中性灰阶 */
+    private static final String COLOR_PRIMARY = "1F3B63";
+    private static final String COLOR_PRIMARY_LIGHT = "5B7B9F";
+    private static final String COLOR_ACCENT = "B08A3E";
+    private static final String COLOR_TEXT = "2B2B2B";
+    private static final String COLOR_MUTED = "6B7280";
+    private static final String COLOR_SURFACE = "F4F6F8";
+    private static final String COLOR_BORDER = "D8DEE6";
+
+    private static final String FONT_HEADING = "微软雅黑";
+    private static final String FONT_BODY = "宋体";
 
     private final FileStorage fileStorage;
 
@@ -49,122 +73,345 @@ public class WordDocWriter {
         this.fileStorage = fileStorage;
     }
 
-    /**
-     * 生成 docx 字节。
-     *
-     * @param title 文档主标题
-     * @param subtitle 副标题（筛选条件摘要）
-     * @param records 已按时间正序排列的资料
-     * @return docx 字节
-     */
+    /** 生成 docx 字节。 */
     public byte[] write(String title, String subtitle, List<DocRecordVo> records) throws IOException {
         try (XWPFDocument doc = new XWPFDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            addTitle(doc, title);
-            addSubtitle(doc, subtitle);
+            setupPage(doc);
+            addHeader(doc);
+            addFooter(doc);
+            addCoverBlock(doc, title, subtitle, records);
+
+            PageState page = new PageState();
             if (records.isEmpty()) {
-                XWPFParagraph empty = doc.createParagraph();
-                addText(empty, "当前筛选条件下暂无资料。", false, 11);
+                addEmptyState(doc);
             }
-            ImagePageState page = new ImagePageState();
-            for (DocRecordVo record : records) {
-                addRecord(doc, record, page);
+            int total = records.size();
+            for (int i = 0; i < total; i++) {
+                addRecord(doc, records.get(i), page, i + 1, total);
             }
             doc.write(out);
             return out.toByteArray();
         }
     }
 
-    /** 整篇文档共享的图片分页计数。 */
-    private static final class ImagePageState {
-        private int imagesOnPage;
+    /* ---------------- 页面与页眉页脚 ---------------- */
+
+    private void setupPage(XWPFDocument doc) {
+        doc.getDocument().getBody().addNewSectPr();
+        org.openxmlformats.schemas.wordprocessingml.x2006.main.CTSectPr sect =
+            doc.getDocument().getBody().getSectPr();
+        sect.addNewPgSz().setW(BigInteger.valueOf(11906));
+        sect.getPgSz().setH(BigInteger.valueOf(16838));
+        org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPageMar mar = sect.addNewPgMar();
+        mar.setTop(BigInteger.valueOf(1247));
+        mar.setBottom(BigInteger.valueOf(1247));
+        mar.setLeft(BigInteger.valueOf(1134));
+        mar.setRight(BigInteger.valueOf(1134));
+        mar.setHeader(BigInteger.valueOf(709));
+        mar.setFooter(BigInteger.valueOf(709));
     }
 
-    private void addRecord(XWPFDocument doc, DocRecordVo record, ImagePageState page) {
-        // 上一条资料刚好放满 4 张图片时，先换页再写本条标题
-        ensureRoom(doc, page);
+    private void addHeader(XWPFDocument doc) {
+        XWPFHeader header = doc.createHeader(HeaderFooterType.DEFAULT);
+        XWPFParagraph p = header.getParagraphs().isEmpty() ? header.createParagraph()
+            : header.getParagraphs().get(0);
+        p.setAlignment(ParagraphAlignment.LEFT);
+        addText(p, "工程资料归档文档", FONT_HEADING, 9, COLOR_PRIMARY_LIGHT, false);
+        addTabText(p, "RURAL PROJECT ARCHIVE", FONT_HEADING, 8, COLOR_MUTED, false);
+        borderBottom(p, COLOR_BORDER, 4);
+    }
+
+    private void addFooter(XWPFDocument doc) {
+        XWPFFooter footer = doc.createFooter(HeaderFooterType.DEFAULT);
+        XWPFParagraph p = footer.getParagraphs().isEmpty() ? footer.createParagraph()
+            : footer.getParagraphs().get(0);
+        p.setAlignment(ParagraphAlignment.CENTER);
+        addText(p, "—  ", FONT_BODY, 9, COLOR_MUTED, false);
+        addField(p, "PAGE", "1");
+        addText(p, "  /  ", FONT_BODY, 9, COLOR_MUTED, false);
+        addField(p, "NUMPAGES", "1");
+        addText(p, "  —", FONT_BODY, 9, COLOR_MUTED, false);
+    }
+
+    /* ---------------- 封面标题区 ---------------- */
+
+    private void addCoverBlock(XWPFDocument doc, String title, String subtitle,
+                               List<DocRecordVo> records) {
         XWPFParagraph heading = doc.createParagraph();
-        heading.setSpacingBefore(240);
-        addText(heading, "【" + record.categoryName() + "】" + nullToEmpty(record.title()), true, 14);
+        heading.setAlignment(ParagraphAlignment.CENTER);
+        heading.setSpacingBefore(120);
+        heading.setSpacingAfter(100);
+        addText(heading, title, FONT_HEADING, 22, COLOR_PRIMARY, true);
+
+        XWPFParagraph rule = doc.createParagraph();
+        rule.setSpacingAfter(160);
+        borderBottom(rule, COLOR_ACCENT, 10);
+
+        XWPFParagraph sub = doc.createParagraph();
+        sub.setAlignment(ParagraphAlignment.CENTER);
+        sub.setSpacingAfter(220);
+        addText(sub, subtitle, FONT_BODY, 9, COLOR_MUTED, false);
+
+        Set<String> names = new LinkedHashSet<>();
+        int imageCount = 0;
+        for (DocRecordVo record : records) {
+            names.add(record.categoryName());
+            for (DocEntryVo entry : nullSafe(record.entries())) {
+                List<String> entryImages = entry.imageFileNames();
+                imageCount += entryImages == null ? 0 : entryImages.size();
+            }
+        }
+        String[] labels = {"资料类别", "记录条数", "图片数量"};
+        String[] values = {String.join(" / ", names), records.size() + " 条", imageCount + " 张"};
+        XWPFTable table = doc.createTable(1, 3);
+        table.setWidth("100%");
+        XWPFTableRow row = table.getRow(0);
+        row.setHeight(560);
+        for (int i = 0; i < labels.length; i++) {
+            XWPFTableCell cell = row.getCell(i);
+            shadeCell(cell, COLOR_SURFACE);
+            cellBorders(cell, COLOR_BORDER, 4);
+            cellMargins(cell, 90, 120, 90, 120);
+            cell.setVerticalAlignment(XWPFTableCell.XWPFVertAlign.CENTER);
+            XWPFParagraph p = cell.getParagraphs().isEmpty() ? cell.addParagraph()
+                : cell.getParagraphs().get(0);
+            p.setAlignment(ParagraphAlignment.CENTER);
+            p.setSpacingAfter(20);
+            addText(p, labels[i], FONT_BODY, 8, COLOR_MUTED, false);
+            addText(p, values[i], FONT_HEADING, 11, COLOR_PRIMARY, true);
+        }
+        doc.createParagraph().setSpacingAfter(60);
+    }
+
+    private void addEmptyState(XWPFDocument doc) {
+        XWPFParagraph p = doc.createParagraph();
+        p.setAlignment(ParagraphAlignment.CENTER);
+        p.setSpacingBefore(400);
+        addText(p, "当前筛选条件下暂无资料", FONT_HEADING, 12, COLOR_MUTED, false);
+    }
+
+    /* ---------------- 单条记录卡片 ---------------- */
+
+    private static final class PageState {
+        private int imagesOnPage;
+        private int imageNo;
+        private XWPFTable imageTable;
+    }
+
+    private void addRecord(XWPFDocument doc, DocRecordVo record, PageState page,
+                           int index, int total) {
+        ensureRoom(doc, page);
+        page.imageTable = null;
+
+        XWPFTable header = doc.createTable(1, 2);
+        header.setWidth("100%");
+        XWPFTableRow row = header.getRow(0);
+        row.setHeight(520);
+
+        XWPFTableCell badge = row.getCell(0);
+        badge.setColor(COLOR_PRIMARY);
+        cellBorders(badge, COLOR_PRIMARY, 4);
+        cellMargins(badge, 100, 100, 100, 100);
+        badge.setVerticalAlignment(XWPFTableCell.XWPFVertAlign.CENTER);
+        XWPFParagraph badgeText = badge.getParagraphs().isEmpty() ? badge.addParagraph()
+            : badge.getParagraphs().get(0);
+        badgeText.setAlignment(ParagraphAlignment.CENTER);
+        addText(badgeText, record.categoryName(), FONT_HEADING, 10, "FFFFFF", true);
+
+        XWPFTableCell titleCell = row.getCell(1);
+        shadeCell(titleCell, COLOR_SURFACE);
+        cellBorders(titleCell, COLOR_BORDER, 4);
+        cellMargins(titleCell, 100, 140, 100, 140);
+        titleCell.setVerticalAlignment(XWPFTableCell.XWPFVertAlign.CENTER);
+        XWPFParagraph titleText = titleCell.getParagraphs().isEmpty() ? titleCell.addParagraph()
+            : titleCell.getParagraphs().get(0);
+        addText(titleText, nullToEmpty(record.title()), FONT_HEADING, 12, COLOR_PRIMARY, true);
 
         XWPFParagraph meta = doc.createParagraph();
-        StringBuilder metaText = new StringBuilder("时间：").append(nullToEmpty(record.date()));
+        meta.setSpacingBefore(80);
+        meta.setSpacingAfter(80);
+        indent(meta, 120);
+        StringBuilder info = new StringBuilder();
+        if (!isBlank(record.date())) {
+            info.append("提交时间  ").append(record.date());
+        }
         if (!isBlank(record.person())) {
-            metaText.append("    填报人：").append(record.person());
+            info.append("     填报人  ").append(record.person());
         }
         if (!isBlank(record.tenderName())) {
-            metaText.append("    标段：").append(record.tenderName());
+            info.append("     标段  ").append(record.tenderName());
         }
-        if (!isBlank(record.proTypeName())) {
-            metaText.append("    工程类型：").append(record.proTypeName());
-        }
-        if (!isBlank(record.proQuantityName())) {
-            metaText.append("    工程量：").append(record.proQuantityName());
-        }
-        addText(meta, metaText.toString(), false, 10);
+        info.append("     第 ").append(index).append(" / ").append(total).append(" 条");
+        addText(meta, info.toString(), FONT_BODY, 9, COLOR_MUTED, false);
 
-        List<DocEntryVo> entries = record.entries() == null ? List.of() : record.entries();
-        XWPFTable imageTable = null;
-        int cellIndex = 0;
-
-        for (DocEntryVo entry : entries) {
+        for (DocEntryVo entry : nullSafe(record.entries())) {
             if (!isBlank(entry.date()) || !isBlank(entry.content())) {
                 XWPFParagraph body = doc.createParagraph();
-                String prefix = isBlank(entry.date()) ? "" : entry.date() + "  ";
-                addText(body, prefix + nullToEmpty(entry.content()), false, 11);
+                body.setSpacingAfter(60);
+                indent(body, 240);
+                if (!isBlank(entry.date())) {
+                    addText(body, entry.date(), FONT_HEADING, 9, COLOR_PRIMARY_LIGHT, true);
+                    addText(body, "   ", FONT_BODY, 9, COLOR_MUTED, false);
+                }
+                addText(body, nullToEmpty(entry.content()), FONT_BODY, 10.5, COLOR_TEXT, false);
             }
-            List<String> imageNames = entry.imageFileNames() == null ? List.of() : entry.imageFileNames();
-            for (String fileName : imageNames) {
-                if (ensureRoom(doc, page)) {
-                    imageTable = null;
-                    cellIndex = 0;
-                }
-                // 每条资料的图片单独成表，避免跨记录回填到之前的表导致排版错位
-                if (imageTable == null || page.imagesOnPage % IMAGES_PER_PAGE == 0) {
-                    imageTable = doc.createTable(1, TABLE_COLUMNS);
-                    imageTable.setWidth("100%");
-                    cellIndex = 0;
-                }
-                XWPFTableCell cell = imageTable.getRow(imageTable.getRows().size() - 1)
-                    .getCell(cellIndex % TABLE_COLUMNS);
-                addImage(cell, fileName);
-                cellIndex += 1;
-                page.imagesOnPage += 1;
-                if (cellIndex % TABLE_COLUMNS == 0 && page.imagesOnPage % IMAGES_PER_PAGE != 0) {
-                    XWPFTableRow nextRow = imageTable.createRow();
-                    nextRow.getCell(0);
-                    nextRow.getCell(1);
-                }
+            List<String> imageNames = entry.imageFileNames();
+            for (String fileName : imageNames == null ? List.<String>of() : imageNames) {
+                addImage(doc, page, fileName);
             }
         }
+        XWPFParagraph gap = doc.createParagraph();
+        gap.setSpacingAfter(80);
     }
 
-    /** 当前页图片已满则插入分页符并清零，返回是否发生了换页。 */
-    private boolean ensureRoom(XWPFDocument doc, ImagePageState page) {
+    /* ---------------- 图片网格 ---------------- */
+
+    private boolean ensureRoom(XWPFDocument doc, PageState page) {
         if (page.imagesOnPage >= IMAGES_PER_PAGE) {
             doc.createParagraph().createRun().addBreak(BreakType.PAGE);
             page.imagesOnPage = 0;
+            page.imageTable = null;
             return true;
         }
         return false;
     }
 
-    private void addImage(XWPFTableCell cell, String fileName) {
-        XWPFParagraph paragraph = cell.getParagraphs().isEmpty() ? cell.addParagraph() : cell.getParagraphs().get(0);
-        paragraph.setAlignment(ParagraphAlignment.CENTER);
-        XWPFRun run = paragraph.createRun();
+    private void addImage(XWPFDocument doc, PageState page, String fileName) {
+        boolean newPage = ensureRoom(doc, page);
+        if (newPage || page.imageTable == null) {
+            page.imageTable = doc.createTable(1, TABLE_COLUMNS);
+            page.imageTable.setWidth("100%");
+        }
+        int cellIndex = page.imagesOnPage % TABLE_COLUMNS;
+        XWPFTableRow row = page.imageTable.getRow(page.imageTable.getRows().size() - 1);
+        XWPFTableCell cell = row.getCell(cellIndex);
+        cellBorders(cell, COLOR_BORDER, 2);
+        cellMargins(cell, 80, 80, 60, 80);
+        cell.setVerticalAlignment(XWPFTableCell.XWPFVertAlign.CENTER);
+
+        XWPFParagraph imageParagraph = cell.getParagraphs().isEmpty()
+            ? cell.addParagraph() : cell.getParagraphs().get(0);
+        imageParagraph.setAlignment(ParagraphAlignment.CENTER);
+        XWPFRun run = imageParagraph.createRun();
+        page.imageNo++;
         try {
             byte[] bytes = loadImage(fileName);
             int[] size = scaledSize(bytes);
-            int type = pictureType(fileName);
-            run.addPicture(new java.io.ByteArrayInputStream(bytes), type, safeName(fileName),
+            run.addPicture(new ByteArrayInputStream(bytes), pictureType(fileName), safeName(fileName),
                 Units.toEMU(size[0]), Units.toEMU(size[1]));
         } catch (Exception ex) {
             log.warn("Word 图片嵌入失败，已用占位文字替代: {}", fileName, ex);
             run.setText("[图片：" + safeName(fileName) + "]");
         }
+
         XWPFParagraph caption = cell.addParagraph();
         caption.setAlignment(ParagraphAlignment.CENTER);
-        addText(caption, safeName(fileName), false, 8);
+        caption.setSpacingBefore(30);
+        addText(caption, "图 " + page.imageNo + "  ·  " + shortName(fileName),
+            FONT_BODY, 8, COLOR_MUTED, false);
+
+        page.imagesOnPage++;
+        if (cellIndex == TABLE_COLUMNS - 1 && page.imagesOnPage < IMAGES_PER_PAGE) {
+            page.imageTable.createRow();
+        }
+    }
+
+    /* ---------------- 基础样式工具 ---------------- */
+
+    private void addText(XWPFParagraph paragraph, String text, String font, double size,
+                         String color, boolean bold) {
+        XWPFRun run = paragraph.createRun();
+        applyRun(run, font, size, color, bold);
+        run.setText(nullToEmpty(text));
+    }
+
+    private void addTabText(XWPFParagraph paragraph, String text, String font, double size,
+                            String color, boolean bold) {
+        paragraph.createRun().addTab();
+        addText(paragraph, text, font, size, color, bold);
+    }
+
+    private void applyRun(XWPFRun run, String font, double size, String color, boolean bold) {
+        run.setFontFamily(font);
+        try {
+            org.openxmlformats.schemas.wordprocessingml.x2006.main.CTR ctr = run.getCTR();
+            org.openxmlformats.schemas.wordprocessingml.x2006.main.CTRPr rPr =
+                ctr.isSetRPr() ? ctr.getRPr() : ctr.addNewRPr();
+            org.openxmlformats.schemas.wordprocessingml.x2006.main.CTFonts fonts =
+                rPr.sizeOfRFontsArray() > 0 ? rPr.getRFontsArray(0) : rPr.addNewRFonts();
+            fonts.setEastAsia(font);
+        } catch (Exception ex) {
+            log.debug("设置中文字体失败，沿用默认字体", ex);
+        }
+        run.setFontSize(size);
+        run.setColor(color);
+        run.setBold(bold);
+    }
+
+    private void addField(XWPFParagraph paragraph, String instruction, String fallback) {
+        CTSimpleField field = paragraph.getCTP().addNewFldSimple();
+        field.setInstr(instruction);
+        field.addNewR().addNewT().setStringValue(fallback);
+    }
+
+    private org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPPr pPr(XWPFParagraph paragraph) {
+        org.openxmlformats.schemas.wordprocessingml.x2006.main.CTP p = paragraph.getCTP();
+        return p.isSetPPr() ? p.getPPr() : p.addNewPPr();
+    }
+
+    private org.openxmlformats.schemas.wordprocessingml.x2006.main.CTTcPr tcPr(XWPFTableCell cell) {
+        org.openxmlformats.schemas.wordprocessingml.x2006.main.CTTc tc = cell.getCTTc();
+        return tc.isSetTcPr() ? tc.getTcPr() : tc.addNewTcPr();
+    }
+
+    private void borderBottom(XWPFParagraph paragraph, String color, int size) {
+        org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPBdr borders =
+            pPr(paragraph).isSetPBdr() ? pPr(paragraph).getPBdr() : pPr(paragraph).addNewPBdr();
+        CTBorder bottom = borders.addNewBottom();
+        bottom.setVal(STBorder.SINGLE);
+        bottom.setColor(color);
+        bottom.setSz(BigInteger.valueOf(size));
+        bottom.setSpace(BigInteger.valueOf(2));
+    }
+
+    private void shadeCell(XWPFTableCell cell, String color) {
+        org.openxmlformats.schemas.wordprocessingml.x2006.main.CTTcPr props = tcPr(cell);
+        CTShd shd = props.isSetShd() ? props.getShd() : props.addNewShd();
+        shd.setVal(STShd.CLEAR);
+        shd.setColor("auto");
+        shd.setFill(color);
+    }
+
+    private void cellBorders(XWPFTableCell cell, String color, int size) {
+        org.openxmlformats.schemas.wordprocessingml.x2006.main.CTTcPr props = tcPr(cell);
+        org.openxmlformats.schemas.wordprocessingml.x2006.main.CTTcBorders borders =
+            props.isSetTcBorders() ? props.getTcBorders() : props.addNewTcBorders();
+        for (CTBorder border : new CTBorder[]{borders.addNewTop(), borders.addNewLeft(),
+            borders.addNewBottom(), borders.addNewRight()}) {
+            border.setVal(STBorder.SINGLE);
+            border.setColor(color);
+            border.setSz(BigInteger.valueOf(size));
+            border.setSpace(BigInteger.valueOf(0));
+        }
+    }
+
+    private void cellMargins(XWPFTableCell cell, int top, int left, int bottom, int right) {
+        org.openxmlformats.schemas.wordprocessingml.x2006.main.CTTcPr props = tcPr(cell);
+        CTTcMar mar = props.isSetTcMar() ? props.getTcMar() : props.addNewTcMar();
+        mar.addNewTop().setW(BigInteger.valueOf(top));
+        mar.addNewTop().setType(STTblWidth.DXA);
+        mar.addNewLeft().setW(BigInteger.valueOf(left));
+        mar.addNewLeft().setType(STTblWidth.DXA);
+        mar.addNewBottom().setW(BigInteger.valueOf(bottom));
+        mar.addNewBottom().setType(STTblWidth.DXA);
+        mar.addNewRight().setW(BigInteger.valueOf(right));
+        mar.addNewRight().setType(STTblWidth.DXA);
+    }
+
+    private void indent(XWPFParagraph paragraph, int twips) {
+        org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPPr props = pPr(paragraph);
+        CTInd ind = props.isSetInd() ? props.getInd() : props.addNewInd();
+        ind.setLeft(BigInteger.valueOf(twips));
     }
 
     private byte[] loadImage(String fileName) throws IOException {
@@ -175,13 +422,13 @@ public class WordDocWriter {
     }
 
     private int[] scaledSize(byte[] bytes) {
-        int width = IMAGE_MAX_WIDTH;
-        int height = IMAGE_MAX_HEIGHT;
+        int width = 240;
+        int height = 160;
         try {
-            BufferedImage image = ImageIO.read(new java.io.ByteArrayInputStream(bytes));
+            BufferedImage image = ImageIO.read(new ByteArrayInputStream(bytes));
             if (image != null && image.getWidth() > 0 && image.getHeight() > 0) {
-                double ratio = Math.min((double) IMAGE_MAX_WIDTH / image.getWidth(),
-                    (double) IMAGE_MAX_HEIGHT / image.getHeight());
+                double ratio = Math.min((double) width / image.getWidth(),
+                    (double) height / image.getHeight());
                 width = Math.max(1, (int) Math.round(image.getWidth() * Math.min(ratio, 1)));
                 height = Math.max(1, (int) Math.round(image.getHeight() * Math.min(ratio, 1)));
             }
@@ -213,27 +460,13 @@ public class WordDocWriter {
         return name.substring(name.lastIndexOf('/') + 1);
     }
 
-    private void addTitle(XWPFDocument doc, String title) {
-        XWPFParagraph paragraph = doc.createParagraph();
-        paragraph.setAlignment(ParagraphAlignment.CENTER);
-        addText(paragraph, title, true, 18);
+    private String shortName(String fileName) {
+        String name = safeName(fileName);
+        return name.length() <= 28 ? name : name.substring(0, 12) + "…" + name.substring(name.length() - 12);
     }
 
-    private void addSubtitle(XWPFDocument doc, String subtitle) {
-        if (isBlank(subtitle)) {
-            return;
-        }
-        XWPFParagraph paragraph = doc.createParagraph();
-        paragraph.setAlignment(ParagraphAlignment.CENTER);
-        addText(paragraph, subtitle, false, 10);
-    }
-
-    private void addText(XWPFParagraph paragraph, String text, boolean bold, int size) {
-        XWPFRun run = paragraph.createRun();
-        run.setBold(bold);
-        run.setFontSize(size);
-        run.setFontFamily("宋体");
-        run.setText(nullToEmpty(text));
+    private List<DocEntryVo> nullSafe(List<DocEntryVo> list) {
+        return list == null ? List.of() : list;
     }
 
     private boolean isBlank(String value) {

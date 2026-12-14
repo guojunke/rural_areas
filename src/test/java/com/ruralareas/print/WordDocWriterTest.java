@@ -145,4 +145,31 @@ class WordDocWriterTest {
             Files.deleteIfExists(temp);
         }
     }
+
+    @Test
+    void writesArchiveDesignParts() throws IOException {
+        FileStorage storage = mock(FileStorage.class);
+        WordDocWriter writer = new WordDocWriter(storage);
+        DocRecordVo record = new DocRecordVo("监理通知单", "整改通知", "李四", "2026-01-02 09:00:00",
+            "", "", "", List.of(new DocEntryVo("2026-01-02 09:00:00", "第二条内容", List.of())));
+
+        byte[] bytes = writer.write("工程资料打印汇编", "类别：全部", List.of(record));
+        try (java.util.zip.ZipInputStream zip =
+                 new java.util.zip.ZipInputStream(new ByteArrayInputStream(bytes))) {
+            java.util.Set<String> entries = new java.util.HashSet<>();
+            java.util.zip.ZipEntry entry;
+            while ((entry = zip.getNextEntry()) != null) {
+                entries.add(entry.getName());
+            }
+            assertTrue(entries.stream().anyMatch(n -> n.startsWith("word/header")),
+                "应包含页眉部分");
+            assertTrue(entries.stream().anyMatch(n -> n.startsWith("word/footer")),
+                "应包含页脚部分");
+        }
+        try (XWPFDocument doc = new XWPFDocument(new ByteArrayInputStream(bytes))) {
+            assertTrue(doc.getTables().size() >= 2, "应包含概览表与记录卡片表");
+            assertTrue(doc.getHeaderList().size() >= 1, "页眉应生效");
+            assertTrue(doc.getFooterList().size() >= 1, "页脚应生效");
+        }
+    }
 }

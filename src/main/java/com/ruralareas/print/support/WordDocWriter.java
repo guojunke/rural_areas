@@ -26,8 +26,8 @@ import org.springframework.stereotype.Component;
 /**
  * 打印资料 Word 文档生成：按时间正序输出日期、内容、图片，每页最多 4 张图片。
  *
- * <p>图片以 2 列 × 2 行表格排版，满 4 张后强制分页，保证一页最多 4 张图片；
- * 图片字节来自 {@link FileStorage}，与 /file/download 使用同一份存储，前端预览与打印同源。
+ * <p>图片以 2 列 × 2 行表格排版，图片计数在整个文档内共享，满 4 张即分页，
+ * 单条生成与批量生成都遵守同一规则；图片字节来自 {@link FileStorage}，与 /file/download 同源。
  *
  * @author AI-Generated
  */
@@ -65,15 +65,23 @@ public class WordDocWriter {
                 XWPFParagraph empty = doc.createParagraph();
                 addText(empty, "当前筛选条件下暂无资料。", false, 11);
             }
+            ImagePageState page = new ImagePageState();
             for (DocRecordVo record : records) {
-                addRecord(doc, record);
+                addRecord(doc, record, page);
             }
             doc.write(out);
             return out.toByteArray();
         }
     }
 
-    private void addRecord(XWPFDocument doc, DocRecordVo record) {
+    /** 整篇文档共享的图片分页计数。 */
+    private static final class ImagePageState {
+        private int imagesOnPage;
+    }
+
+    private void addRecord(XWPFDocument doc, DocRecordVo record, ImagePageState page) {
+        // 上一条资料刚好放满 4 张图片时，先换页再写本条标题
+        ensureRoom(doc, page);
         XWPFParagraph heading = doc.createParagraph();
         heading.setSpacingBefore(240);
         addText(heading, "【" + record.categoryName() + "】" + nullToEmpty(record.title()), true, 14);
@@ -95,7 +103,6 @@ public class WordDocWriter {
         addText(meta, metaText.toString(), false, 10);
 
         List<DocEntryVo> entries = record.entries() == null ? List.of() : record.entries();
-        int imagesOnPage = 0;
         XWPFTable imageTable = null;
         int cellIndex = 0;
 
@@ -107,31 +114,38 @@ public class WordDocWriter {
             }
             List<String> imageNames = entry.imageFileNames() == null ? List.of() : entry.imageFileNames();
             for (String fileName : imageNames) {
-                if (imagesOnPage == 0 || imagesOnPage == IMAGES_PER_PAGE) {
-                    if (imagesOnPage == IMAGES_PER_PAGE) {
-                        doc.createParagraph().createRun().addBreak(BreakType.PAGE);
-                    }
+                if (ensureRoom(doc, page)) {
+                    imageTable = null;
+                    cellIndex = 0;
+                }
+                // 每条资料的图片单独成表，避免跨记录回填到之前的表导致排版错位
+                if (imageTable == null || page.imagesOnPage % IMAGES_PER_PAGE == 0) {
                     imageTable = doc.createTable(1, TABLE_COLUMNS);
                     imageTable.setWidth("100%");
                     cellIndex = 0;
-                    imagesOnPage = 0;
                 }
                 XWPFTableCell cell = imageTable.getRow(imageTable.getRows().size() - 1)
                     .getCell(cellIndex % TABLE_COLUMNS);
                 addImage(cell, fileName);
                 cellIndex += 1;
-                imagesOnPage += 1;
-                if (cellIndex % TABLE_COLUMNS == 0 && imagesOnPage < IMAGES_PER_PAGE) {
+                page.imagesOnPage += 1;
+                if (cellIndex % TABLE_COLUMNS == 0 && page.imagesOnPage % IMAGES_PER_PAGE != 0) {
                     XWPFTableRow nextRow = imageTable.createRow();
                     nextRow.getCell(0);
                     nextRow.getCell(1);
                 }
             }
         }
-        // 一条资料结束时若图片占满整页，换页后再写下一条，避免标题落在图片页底部。
-        if (imagesOnPage == IMAGES_PER_PAGE) {
+    }
+
+    /** 当前页图片已满则插入分页符并清零，返回是否发生了换页。 */
+    private boolean ensureRoom(XWPFDocument doc, ImagePageState page) {
+        if (page.imagesOnPage >= IMAGES_PER_PAGE) {
             doc.createParagraph().createRun().addBreak(BreakType.PAGE);
+            page.imagesOnPage = 0;
+            return true;
         }
+        return false;
     }
 
     private void addImage(XWPFTableCell cell, String fileName) {

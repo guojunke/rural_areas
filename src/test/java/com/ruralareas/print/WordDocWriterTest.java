@@ -102,4 +102,47 @@ class WordDocWriterTest {
             Files.deleteIfExists(temp);
         }
     }
+
+    @Test
+    void sharesImageQuotaAcrossRecords() throws IOException {
+        Path temp = Files.createTempFile("print-test-shared", ".png");
+        try {
+            BufferedImage image = new BufferedImage(40, 30, BufferedImage.TYPE_INT_RGB);
+            java.awt.Graphics2D g = image.createGraphics();
+            g.setColor(Color.BLUE);
+            g.fillRect(0, 0, 40, 30);
+            g.dispose();
+            ImageIO.write(image, "png", temp.toFile());
+
+            FileStorage storage = mock(FileStorage.class);
+            when(storage.loadByFileName(anyString())).thenReturn(new FileSystemResource(temp.toFile()));
+            WordDocWriter writer = new WordDocWriter(storage);
+
+            DocRecordVo first = new DocRecordVo("施工日志", "记录一", "张三", "2026-01-01 08:00:00",
+                "", "", "", List.of(new DocEntryVo("2026-01-01 08:00:00", "内容一",
+                    List.of("a.png", "b.png"))));
+            DocRecordVo second = new DocRecordVo("监理日志", "记录二", "李四", "2026-01-02 08:00:00",
+                "", "", "", List.of(new DocEntryVo("2026-01-02 08:00:00", "内容二",
+                    List.of("c.png", "d.png", "e.png"))));
+
+            byte[] bytes = writer.write("标题", "副标题", List.of(first, second));
+            String xml;
+            try (java.util.zip.ZipInputStream zip =
+                     new java.util.zip.ZipInputStream(new ByteArrayInputStream(bytes))) {
+                xml = "";
+                java.util.zip.ZipEntry entry;
+                while ((entry = zip.getNextEntry()) != null) {
+                    if ("word/document.xml".equals(entry.getName())) {
+                        xml = new String(zip.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+                        break;
+                    }
+                }
+            }
+            int pageBreaks = xml.split("w:type=\"page\"", -1).length - 1;
+            // 两条记录共 5 张图片：第 5 张前必须分页，避免一页出现 5 张
+            assertEquals(1, pageBreaks, "跨记录累计 5 张图片应触发 1 次分页，实际 " + pageBreaks);
+        } finally {
+            Files.deleteIfExists(temp);
+        }
+    }
 }

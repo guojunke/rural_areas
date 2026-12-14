@@ -13,6 +13,21 @@ public final class PrintVos {
     }
 
     /**
+     * 打印筛选条件。列表与 Word 共用，保证「看到什么就生成什么」。
+     *
+     * @param category notice / supervision / construction，空为全部
+     * @param startTime 起始时间，格式 yyyy-MM-dd 或 yyyy-MM-dd HH:mm:ss
+     * @param endTime 结束时间，格式同上；仅日期时包含当天全部时间
+     * @param key 单条记录标识（category:id），传入时只生成这一条
+     */
+    public record PrintQuery(String category, String startTime, String endTime, String key) {
+
+        public boolean hasKey () {
+            return key != null && !key.isBlank();
+        }
+    }
+
+    /**
      * 图片引用。
      *
      * @param fileName 存储文件名（用于 /file/download）

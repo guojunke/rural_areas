@@ -8,6 +8,7 @@ import com.ruralareas.print.support.WordDocWriter;
 import com.ruralareas.print.vo.PrintVos.DocEntryVo;
 import com.ruralareas.print.vo.PrintVos.DocRecordVo;
 import com.ruralareas.print.vo.PrintVos.ImageVo;
+import com.ruralareas.print.vo.PrintVos.PrintQuery;
 import com.ruralareas.print.vo.PrintVos.PrintRecordVo;
 import com.ruralareas.security.CurrentUser;
 import com.ruralareas.support.FileStorage;
@@ -26,8 +27,13 @@ import com.ruralareas.worklog.support.WorkLogRoles;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -39,7 +45,8 @@ import org.springframework.stereotype.Service;
  *
  * <p>三类数据分别来自通知单表与日志表，按类别合并后统一按提交时间排序；
  * 图片通过 {@link FileStorage} 按业务 id 批量读取，避免逐条查询。
- * 不做标段/工程类型/工程量级联筛选，数据可见范围复用各模块现有列表规则。
+ * 支持按时间范围筛选，以及通过 {@code key=category:id} 只生成单条记录。
+ * 数据可见范围复用各模块现有列表规则，不给业务表新增字段。
  *
  * @author AI-Generated
  */
@@ -49,6 +56,8 @@ public class PrintServiceImpl implements PrintService {
     private static final String CATEGORY_NOTICE = "notice";
     private static final String CATEGORY_SUPERVISION = "supervision";
     private static final String CATEGORY_CONSTRUCTION = "construction";
+    private static final DateTimeFormatter TIME_FORMAT =
+        DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final SupervisorNoticeMapper mNoticeMapper;
     private final SupervisorNoticeEntryMapper mNoticeEntryMapper;
@@ -72,8 +81,8 @@ public class PrintServiceImpl implements PrintService {
     }
 
     @Override
-    public PageResult<PrintRecordVo> list(String category, long pageNum, long pageSize) {
-        List<RawRecord> rows = collect(category, false);
+    public PageResult<PrintRecordVo> list(PrintQuery query, long pageNum, long pageSize) {
+        List<RawRecord> rows = collect(query, false);
         int total = rows.size();
         int from = (int) Math.min(Integer.MAX_VALUE, Math.max(0, (pageNum - 1) * pageSize));
         int to = Math.min(total, from + (int) pageSize);
@@ -87,8 +96,8 @@ public class PrintServiceImpl implements PrintService {
     }
 
     @Override
-    public List<DocRecordVo> documents(String category) {
-        List<RawRecord> rows = collect(category, true);
+    public List<DocRecordVo> documents(PrintQuery query) {
+        List<RawRecord> rows = collect(query, true);
         List<DocRecordVo> result = new ArrayList<>();
         for (RawRecord row : rows) {
             result.add(row.document());
@@ -97,40 +106,84 @@ public class PrintServiceImpl implements PrintService {
     }
 
     @Override
-    public byte[] word(String category) throws IOException {
-        return mWordDocWriter.write("工程资料打印汇编", description(category), documents(category));
+    public byte[] word(PrintQuery query) throws IOException {
+        String title = query.hasKey() ? "工程资料打印文档" : "工程资料打印汇编";
+        return mWordDocWriter.write(title, description(query), documents(query));
     }
 
     @Override
-    public String description(String category) {
-        return "类别：" + categoryName(category)
-            + "，生成时间：" + NoticeRoles.format(LocalDateTime.now());
+    public String description(PrintQuery query) {
+        StringBuilder text = new StringBuilder("类别：").append(categoryName(query.category()));
+        if (!isBlank(query.startTime()) || !isBlank(query.endTime())) {
+            text.append("，时间：")
+                .append(isBlank(query.startTime()) ? "不限" : query.startTime())
+                .append(" ~ ")
+                .append(isBlank(query.endTime()) ? "不限" : query.endTime());
+        }
+        if (query.hasKey()) {
+            text.append("，单条记录：").append(query.key());
+        }
+        return text.append("，生成时间：")
+            .append(NoticeRoles.format(LocalDateTime.now())).toString();
     }
 
     /** 内部排序载体：time 用于时间正序，record 供列表，document 供 Word。 */
     private record RawRecord(LocalDateTime time, PrintRecordVo record, DocRecordVo document) {
     }
 
-    private List<RawRecord> collect(String category, boolean ascending) {
+    private List<RawRecord> collect(PrintQuery query, boolean ascending) {
         CurrentUser.Principal user = requireUser();
-        List<RawRecord> rows = new ArrayList<>();
-        boolean includeNotice = category == null || category.isBlank() || CATEGORY_NOTICE.equals(category);
-        boolean includeSupervision = category == null || category.isBlank() || CATEGORY_SUPERVISION.equals(category);
-        boolean includeConstruction = category == null || category.isBlank() || CATEGORY_CONSTRUCTION.equals(category);
-        if (includeNotice) {
-            rows.addAll(collectNotices(user));
+        LocalDateTime start = parseTime(query.startTime(), false);
+        LocalDateTime end = parseTime(query.endTime(), true);
+        String keyCategory = null;
+        Long keyId = null;
+        if (query.hasKey()) {
+            String[] parts = query.key().split(":", 2);
+            if (parts.length != 2 || !isKnownCategory(parts[0])) {
+                throw new BizException("无效的打印记录标识：" + query.key());
+            }
+            try {
+                keyId = Long.valueOf(parts[1].trim());
+            } catch (NumberFormatException ex) {
+                throw new BizException("无效的打印记录标识：" + query.key());
+            }
+            keyCategory = parts[0];
         }
-        if (includeSupervision || includeConstruction) {
-            rows.addAll(collectWorkLogs(user, category));
+
+        List<RawRecord> rows = new ArrayList<>();
+        boolean includeNotice = matchesCategory(query.category(), CATEGORY_NOTICE)
+            && (keyId == null || CATEGORY_NOTICE.equals(keyCategory));
+        boolean includeLogs = matchesCategory(query.category(), CATEGORY_SUPERVISION)
+            || matchesCategory(query.category(), CATEGORY_CONSTRUCTION);
+        if (includeNotice) {
+            rows.addAll(collectNotices(user, start, end, keyId));
+        }
+        if (includeLogs && (keyId == null || !CATEGORY_NOTICE.equals(keyCategory))) {
+            String logCategory = keyId == null || CATEGORY_NOTICE.equals(keyCategory)
+                ? query.category() : keyCategory;
+            rows.addAll(collectWorkLogs(user, logCategory, start, end, keyId));
+        }
+        if (keyId != null && rows.isEmpty()) {
+            throw new BizException("记录不存在或当前账号无权查看");
         }
         rows.sort(Comparator.comparing(RawRecord::time));
         if (!ascending) {
-            java.util.Collections.reverse(rows);
+            Collections.reverse(rows);
         }
         return rows;
     }
 
-    private List<RawRecord> collectNotices(CurrentUser.Principal user) {
+    private boolean matchesCategory(String category, String target) {
+        return category == null || category.isBlank() || target.equals(category);
+    }
+
+    private boolean isKnownCategory(String category) {
+        return CATEGORY_NOTICE.equals(category) || CATEGORY_SUPERVISION.equals(category)
+            || CATEGORY_CONSTRUCTION.equals(category);
+    }
+
+    private List<RawRecord> collectNotices(CurrentUser.Principal user, LocalDateTime start,
+                                           LocalDateTime end, Long onlyId) {
         List<String> statuses = NoticeRoles.visibleStatuses(user.roleId());
         if (statuses == null) {
             statuses = List.of(NoticeRoles.STATUS_PENDING, NoticeRoles.STATUS_REPLIED,
@@ -138,6 +191,10 @@ public class PrintServiceImpl implements PrintService {
         }
         QueryWrapper<SupervisorNotice> wrapper = new QueryWrapper<>();
         wrapper.in("status", statuses);
+        applyTime(wrapper, start, end);
+        if (onlyId != null) {
+            wrapper.eq("id", onlyId);
+        }
         List<SupervisorNotice> notices = mNoticeMapper.selectList(wrapper);
         if (notices.isEmpty()) {
             return List.of();
@@ -181,7 +238,8 @@ public class PrintServiceImpl implements PrintService {
         return rows;
     }
 
-    private List<RawRecord> collectWorkLogs(CurrentUser.Principal user, String category) {
+    private List<RawRecord> collectWorkLogs(CurrentUser.Principal user, String category,
+                                            LocalDateTime start, LocalDateTime end, Long onlyId) {
         QueryWrapper<WorkLog> wrapper = new QueryWrapper<>();
         if (CATEGORY_SUPERVISION.equals(category)) {
             wrapper.eq("kind", WorkLogRoles.KIND_SUPERVISION);
@@ -189,6 +247,10 @@ public class PrintServiceImpl implements PrintService {
             wrapper.eq("kind", WorkLogRoles.KIND_CONSTRUCTION);
         }
         applyLogVisibility(wrapper, user);
+        applyTime(wrapper, start, end);
+        if (onlyId != null) {
+            wrapper.eq("id", onlyId);
+        }
         List<WorkLog> logs = mWorkLogMapper.selectList(wrapper);
         if (logs.isEmpty()) {
             return List.of();
@@ -257,6 +319,34 @@ public class PrintServiceImpl implements PrintService {
             });
         } else {
             throw new BizException("无权查看该日志");
+        }
+    }
+
+    private <T> void applyTime(QueryWrapper<T> wrapper, LocalDateTime start, LocalDateTime end) {
+        if (start != null) {
+            wrapper.ge("last_submit_at", start);
+        }
+        if (end != null) {
+            wrapper.le("last_submit_at", end);
+        }
+    }
+
+    private LocalDateTime parseTime(String value, boolean endOfDay) {
+        if (isBlank(value)) {
+            return null;
+        }
+        String text = value.trim().replace('T', ' ');
+        try {
+            if (text.matches("\\d{4}-\\d{2}-\\d{2}")) {
+                LocalDate date = LocalDate.parse(text);
+                return endOfDay ? date.atTime(LocalTime.MAX) : date.atStartOfDay();
+            }
+            if (text.matches("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}")) {
+                text = text + ":00";
+            }
+            return LocalDateTime.parse(text, TIME_FORMAT);
+        } catch (DateTimeParseException ex) {
+            throw new BizException("时间格式不正确：" + value);
         }
     }
 
@@ -337,6 +427,10 @@ public class PrintServiceImpl implements PrintService {
             return "施工日志";
         }
         return "全部";
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 
     private String nullToEmpty(String value) {

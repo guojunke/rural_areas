@@ -55,8 +55,7 @@ public interface SupervisorNoticeService {
      * @param files 图片
      * @return 通知单 id
      */
-    Long issue(String title, String content, Long tenderId, String proType, Long proTypeId,
-               MultipartFile[] files);
+    Long issue(String title, String content, MultipartFile[] files);
 
     /**
      * 施工单位回复。

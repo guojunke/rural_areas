@@ -114,8 +114,7 @@ public class WorkLogServiceImpl implements WorkLogService {
 
     @Override
     @Transactional
-    public Long submit(String content, Long tenderId, String proType, Long proTypeId,
-                       MultipartFile[] files) {
+    public Long submit(String content, MultipartFile[] files) {
         CurrentUser.Principal user = WorkLogRoles.requireUser();
         String kind = WorkLogRoles.requireSubmitKind(user.roleId());
         checkFiles(files);
@@ -126,9 +125,6 @@ public class WorkLogServiceImpl implements WorkLogService {
         log.setReporterName(user.username());
         log.setRoleId(user.roleId());
         log.setStatus(WorkLogRoles.STATUS_PENDING);
-        log.setTenderId(tenderId);
-        log.setProType(proType == null || proType.isBlank() ? null : proType.trim());
-        log.setProTypeId(proTypeId);
         log.setCurrentEntryId(0L);
         log.setLastSubmitAt(LocalDateTime.now());
         mWorkLogMapper.insert(log);

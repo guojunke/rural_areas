@@ -35,21 +35,15 @@ public class PrintController {
      * 统一列表。
      *
      * @param category notice / supervision / construction，空为全部
-     * @param tenderId 标段 id
-     * @param proType 工程类型编码
-     * @param proTypeId 工程量 id
      * @param pageNum 页码
      * @param pageSize 每页条数
      * @return 分页结果
      */
     @GetMapping("/list")
     public ApiResult<?> list(@RequestParam(required = false) String category,
-                             @RequestParam(required = false) Long tenderId,
-                             @RequestParam(required = false) String proType,
-                             @RequestParam(required = false) Long proTypeId,
                              @RequestParam(defaultValue = "1") int pageNum,
                              @RequestParam(defaultValue = "20") int pageSize) {
-        return ApiResult.ok(mPrintService.list(category, tenderId, proType, proTypeId,
+        return ApiResult.ok(mPrintService.list(category,
             Math.max(1, pageNum), Math.min(200, Math.max(1, pageSize))));
     }
 
@@ -57,18 +51,12 @@ public class PrintController {
      * 生成并下载 Word 文档（时间正序，每页最多 4 张图片）。
      *
      * @param category 类别
-     * @param tenderId 标段 id
-     * @param proType 工程类型编码
-     * @param proTypeId 工程量 id
      * @param response 响应流
      */
     @GetMapping("/word")
     public void word(@RequestParam(required = false) String category,
-                     @RequestParam(required = false) Long tenderId,
-                     @RequestParam(required = false) String proType,
-                     @RequestParam(required = false) Long proTypeId,
                      HttpServletResponse response) throws IOException {
-        byte[] bytes = mPrintService.word(category, tenderId, proType, proTypeId);
+        byte[] bytes = mPrintService.word(category);
         String fileName = "工程资料打印汇编_" + System.currentTimeMillis() + ".docx";
         response.setStatus(HttpServletResponse.SC_OK);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());

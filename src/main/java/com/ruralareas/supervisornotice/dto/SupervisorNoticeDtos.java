@@ -20,8 +20,7 @@ public final class SupervisorNoticeDtos {
      * @param title 通知事项
      * @param content 通知内容
      */
-    public record IssueRequest(@NotBlank String title, @NotBlank String content,
-                               Long tenderId, String proType, Long proTypeId) {
+    public record IssueRequest(@NotBlank String title, @NotBlank String content) {
     }
 
     /**

@@ -56,8 +56,7 @@ public interface WorkLogService {
      * @param files 图片
      * @return 日志 id
      */
-    Long submit(String content, Long tenderId, String proType, Long proTypeId,
-                MultipartFile[] files);
+    Long submit(String content, MultipartFile[] files);
 
     /**
      * 驳回后重新上报。

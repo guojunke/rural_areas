@@ -3,7 +3,7 @@
 ## 背景
 
 PC 后台新增「资料打印」页面，按「监理通知单 / 监理日志 / 施工日志」三个 tab 展示列表，
-支持「标段 → 工程类型 → 工程量名称」三级级联筛选，并可一键生成 Word 文档与调用浏览器打印。
+并可一键生成 Word 文档与调用浏览器打印。**不做级联筛选，不给业务表新增字段。**
 
 三个数据来源：
 
@@ -13,11 +13,7 @@ PC 后台新增「资料打印」页面，按「监理通知单 / 监理日志 /
 
 ## 数据库变更
 
-执行 `src/main/resources/sql/print_export.sql`，为 `supervisor_notice` 与 `work_log`
-增加 `tender_id`、`pro_type`、`pro_type_id` 三列及索引；历史数据可用脚本中的注释示例回填。
-
-移动端发起/上报接口（`/api/supervisorNotice/issue`、`/api/worklog/submit`）现可选接收
-`tenderId`、`proType`、`proTypeId` 三个表单字段并落库，供打印筛选使用；不传时保持旧行为。
+无。打印模块直接读取现有三张表，不新增列、不需要执行任何迁移脚本。
 
 ## 接口
 
@@ -30,9 +26,6 @@ PC 后台新增「资料打印」页面，按「监理通知单 / 监理日志 /
 | 参数 | 类型 | 说明 |
 | --- | --- | --- |
 | category | string | `notice` / `supervision` / `construction`，空为全部 |
-| tenderId | long | 标段 id，可选 |
-| proType | string | 工程类型编码，可选 |
-| proTypeId | long | 工程量 id，可选 |
 | pageNum | int | 页码，默认 1 |
 | pageSize | int | 每页条数，默认 20，上限 200 |
 
@@ -40,8 +33,7 @@ PC 后台新增「资料打印」页面，按「监理通知单 / 监理日志 /
 
 `PrintRecordVo` 字段：
 `key`(`notice:12`)、`category`、`categoryName`、`id`、`title`、`date`、`content`、
-`person`、`status`、`tenderId`、`tenderName`、`proType`、`proTypeName`、`proTypeId`、
-`proQuantityName`、`imageCount`、`images[{fileName,url}]`。
+`person`、`status`、`imageCount`、`images[{fileName,url}]`。
 
 ### GET /api/print/word
 
@@ -50,12 +42,11 @@ PC 后台新增「资料打印」页面，按「监理通知单 / 监理日志 /
 | 参数 | 类型 | 说明 |
 | --- | --- | --- |
 | category | string | 传空字符串表示汇总三类（前端生成时固定传空） |
-| tenderId / proType / proTypeId | 可选 | 同列表的级联筛选 |
 
 排版规则：
 
 - 三类资料合并后按提交时间**正序**排列；
-- 每条资料输出：类别标题、时间、填报人、标段/工程类型/工程量、每轮内容与图片；
+- 每条资料输出：类别标题、时间、填报人、每轮内容与图片；
 - 图片用 2 列 × 2 行表格排版，满 4 张插入分页符，**每页最多 4 张图片**；
 - 图片字节来自 `FileStorage`，与 `/file/download` 同源。
 
@@ -63,5 +54,8 @@ PC 后台新增「资料打印」页面，按「监理通知单 / 监理日志 /
 
 ## 权限
 
-- 超管（roleId=1）、业主（2）：可按标段等条件查看/打印全部可见状态数据；
-- 施工（3）、监理（4）：强制限定在本人绑定标段，忽略前端传入的标段条件，防止越权。
+数据可见范围复用各模块现有列表规则：
+
+- 通知单：按 `NoticeRoles.visibleStatuses(roleId)` 过滤可见状态；
+- 日志：施工(3)仅本人施工日志、监理(4)可看全部施工日志+本人监理日志、
+  业主(2)/超管(1)可看已通过+本角色可审核的待审核日志。

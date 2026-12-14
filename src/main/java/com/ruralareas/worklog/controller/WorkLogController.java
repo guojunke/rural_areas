@@ -95,8 +95,7 @@ public class WorkLogController {
     @PostMapping("/submit")
     public ApiResult<?> submit(@Valid @ModelAttribute SubmitRequest request,
                                @RequestParam(value = "files", required = false) MultipartFile[] files) {
-        return ApiResult.ok(mWorkLogService.submit(request.content(),
-            request.tenderId(), request.proType(), request.proTypeId(), files));
+        return ApiResult.ok(mWorkLogService.submit(request.content(), files));
     }
 
     /**

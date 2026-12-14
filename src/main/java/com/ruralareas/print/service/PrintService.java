@@ -17,46 +17,33 @@ public interface PrintService {
      * 统一列表（按提交时间倒序，便于查看最新记录）。
      *
      * @param category notice / supervision / construction，空表示全部
-     * @param tenderId 标段 id
-     * @param proType 工程类型编码
-     * @param proTypeId 工程量 id
      * @param pageNum 页码
      * @param pageSize 每页条数
      * @return 分页结果
      */
-    PageResult<PrintRecordVo> list(String category, Long tenderId, String proType, Long proTypeId,
-                                   long pageNum, long pageSize);
+    PageResult<PrintRecordVo> list(String category, long pageNum, long pageSize);
 
     /**
      * 取全部匹配记录并按时间正序整理成 Word 段落数据。
      *
      * @param category 类别
-     * @param tenderId 标段 id
-     * @param proType 工程类型编码
-     * @param proTypeId 工程量 id
      * @return 时间正序的资料列表
      */
-    List<DocRecordVo> documents(String category, Long tenderId, String proType, Long proTypeId);
+    List<DocRecordVo> documents(String category);
 
     /**
      * 生成 Word 字节。
      *
      * @param category 类别
-     * @param tenderId 标段 id
-     * @param proType 工程类型编码
-     * @param proTypeId 工程量 id
      * @return docx 字节
      */
-    byte[] word(String category, Long tenderId, String proType, Long proTypeId) throws IOException;
+    byte[] word(String category) throws IOException;
 
     /**
      * 筛选条件摘要，用于 Word 副标题。
      *
      * @param category 类别
-     * @param tenderId 标段 id
-     * @param proType 工程类型编码
-     * @param proTypeId 工程量 id
      * @return 摘要文本
      */
-    String description(String category, Long tenderId, String proType, Long proTypeId);
+    String description(String category);
 }

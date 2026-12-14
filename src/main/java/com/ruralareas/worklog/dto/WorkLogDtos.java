@@ -19,8 +19,7 @@ public final class WorkLogDtos {
      *
      * @param content 日志内容
      */
-    public record SubmitRequest(@NotBlank String content,
-                                Long tenderId, String proType, Long proTypeId) {
+    public record SubmitRequest(@NotBlank String content) {
     }
 
     /**

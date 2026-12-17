@@ -1,6 +1,7 @@
 package com.ruralareas.worklog.vo;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * 日志模块响应结构。
@@ -17,8 +18,11 @@ public final class WorkLogVos {
      *
      * @param canSubmit 可上报类型
      * @param canReview 可审核类型
+     * @param visibleKinds 可见菜单类型
+     * @param unreadCounts 各类型未读数量
      */
-    public record PermissionVo(List<String> canSubmit, List<String> canReview) {
+    public record PermissionVo(List<String> canSubmit, List<String> canReview,
+                               List<String> visibleKinds, Map<String, Long> unreadCounts) {
     }
 
     /**
@@ -46,7 +50,7 @@ public final class WorkLogVos {
      * @param imageList 首轮附件
      */
     public record ListItemVo(Long id, String kind, Integer serialNo, String status, String content,
-                             String reporterName, String submitTime, String reviewedAt,
+                             String reporterName, Long tenderId, String tenderName, String submitTime, String reviewedAt,
                              String reviewComment, Integer entryCount, List<ImageVo> imageList) {
     }
 
@@ -80,6 +84,6 @@ public final class WorkLogVos {
      * @param entries 全部上报轮次
      */
     public record DetailVo(Long id, String kind, Integer serialNo, String status, String reporterName,
-                           String submitTime, List<EntryVo> entries) {
+                           Long tenderId, String tenderName, String submitTime, List<EntryVo> entries) {
     }
 }

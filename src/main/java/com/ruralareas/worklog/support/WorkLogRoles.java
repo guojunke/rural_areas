@@ -77,14 +77,33 @@ public final class WorkLogRoles {
         if (roleId == null) {
             return List.of();
         }
-        if (roleId == ROLE_ADMIN) {
-            return List.of(KIND_CONSTRUCTION, KIND_SUPERVISION);
-        }
         if (roleId == ROLE_OWNER) {
             return List.of(KIND_SUPERVISION);
         }
         if (roleId == ROLE_SUPERVISION) {
             return List.of(KIND_CONSTRUCTION);
+        }
+        return List.of();
+    }
+
+    /**
+     * 取角色可见的日志菜单类型。
+     *
+     * @param roleId 角色 id
+     * @return 可见日志类型
+     */
+    public static List<String> visibleKinds(Long roleId) {
+        if (roleId == null) {
+            return List.of();
+        }
+        if (roleId == ROLE_OWNER) {
+            return List.of(KIND_CONSTRUCTION, KIND_SUPERVISION);
+        }
+        if (roleId == ROLE_CONSTRUCTION) {
+            return List.of(KIND_CONSTRUCTION);
+        }
+        if (roleId == ROLE_SUPERVISION) {
+            return List.of(KIND_CONSTRUCTION, KIND_SUPERVISION);
         }
         return List.of();
     }

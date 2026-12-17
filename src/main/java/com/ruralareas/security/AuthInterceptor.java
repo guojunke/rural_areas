@@ -36,6 +36,15 @@ public class AuthInterceptor implements HandlerInterceptor {
       "/api/supervisorNotice/review",
       "/api/nodeApproval/review");
 
+  /** 施工单位角色可执行的施工日志上报、通知单回复和节点报验上报写操作。 */
+  private static final Set<String> CONTRACTOR_ALLOWED_WRITES = Set.of(
+      "/api/worklog/submit",
+      "/api/worklog/resubmit",
+      "/api/supervisorNotice/reply",
+      "/api/supervisorNotice/resubmit",
+      "/api/nodeApproval/submit",
+      "/api/nodeApproval/resubmit");
+
   private final JwtService jwtService;
   private final SysUserService userService;
   private final ObjectMapper objectMapper;
@@ -86,10 +95,11 @@ public class AuthInterceptor implements HandlerInterceptor {
         userId, user.getUsername(), user.getRoleId(), user.getProjectId(), user.getTenderId());
     CurrentUser.set(principal);
 
-    // 写权限：超管与业主可写；施工单位完全只读；监理仅白名单写操作放行（日志上报/审核、通知单发起/审核、节点报验审核）。
-    // 前端隐藏入口仅为一层，这里强制兜底。
+    // 写权限：超管与业主可写；施工单位、监理默认只读，仅各自白名单内的业务写操作放行。
+    // 前端隐藏入口仅为一层，这里强制兜底；各模块 Service/Roles 内再做一次角色校验。
     if (!principal.canWrite() && isWriteRequest(request)
-        && !(principal.isSupervisor() && isSupervisorAllowedRequest(request))) {
+        && !(principal.isSupervisor() && isSupervisorAllowedRequest(request))
+        && !(principal.isContractor() && isContractorAllowedRequest(request))) {
       writeForbidden(response);
       return false;
     }
@@ -109,6 +119,11 @@ public class AuthInterceptor implements HandlerInterceptor {
   private boolean isSupervisorAllowedRequest(HttpServletRequest request) {
     return !isWriteRequest(request)
         || SUPERVISOR_ALLOWED_WRITES.contains(request.getRequestURI());
+  }
+
+  private boolean isContractorAllowedRequest(HttpServletRequest request) {
+    return !isWriteRequest(request)
+        || CONTRACTOR_ALLOWED_WRITES.contains(request.getRequestURI());
   }
 
   @Override

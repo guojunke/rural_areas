@@ -55,6 +55,13 @@ class AuthInterceptorSupervisorWriteTest {
         assertFalse(allowed(request("POST", "/api/supervisorNotice/resubmit")));
     }
 
+    @Test
+    void supervisorCannotWriteContractorOnlyEndpoints() throws Exception {
+        assertFalse(allowed(request("POST", "/api/nodeApproval/submit")));
+        assertFalse(allowed(request("POST", "/api/nodeApproval/resubmit")));
+        assertFalse(allowed(request("POST", "/api/project/add")));
+    }
+
     private static MockHttpServletRequest request(String method, String uri) {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setMethod(method);

@@ -9,6 +9,7 @@ import com.ruralareas.adminnotice.vo.AdminNoticeVos.EntryVo;
 import com.ruralareas.adminnotice.vo.AdminNoticeVos.ListVo;
 import com.ruralareas.common.BizException;
 import com.ruralareas.common.PageResult;
+import com.ruralareas.security.CurrentUser;
 import com.ruralareas.support.FileStorage;
 import com.ruralareas.support.ScopeFilter;
 import com.ruralareas.supervisornotice.entity.SupervisorNotice;
@@ -109,6 +110,31 @@ public class AdminNoticeServiceImpl implements AdminNoticeService {
     return new DetailVo(notice.getId(), notice.getSerialNo(), notice.getTitle(), notice.getStatus(),
         statusName(notice.getStatus()), notice.getIssuerName(), notice.getTenderName(),
         format(notice.getLastSubmitAt()), vos);
+  }
+
+  @Override
+  public void delete(Long id) {
+    // 删除权限：仅超管(1)/业主(2)可写；施工/监理在第一道拦截器已被 403，这里再兜底一次。
+    CurrentUser.Principal principal = CurrentUser.get();
+    if (principal == null) {
+      throw new BizException("登录状态已失效，请重新登录");
+    }
+    if (!principal.canWrite()) {
+      throw new BizException("当前角色只有查看权限，无法删除通知单");
+    }
+    if (id == null) {
+      throw new BizException("通知单不存在");
+    }
+    SupervisorNotice notice = noticeMapper.selectById(id);
+    if (notice == null) {
+      throw new BizException("通知单不存在");
+    }
+    // 超管/业主可跨标段；仍走统一标段校验，防止将来权限调整后越权。
+    ScopeFilter.requireTenderAccess(notice.getTenderId());
+
+    // 主表逻辑删除（is_deleted），轮次子表物理删除，避免残留孤儿记录。
+    entryMapper.delete(new QueryWrapper<SupervisorNoticeEntry>().eq("notice_id", id));
+    noticeMapper.deleteById(id);
   }
 
   private Map<Long, List<SupervisorNoticeEntry>> entriesByNoticeIds(List<Long> noticeIds) {

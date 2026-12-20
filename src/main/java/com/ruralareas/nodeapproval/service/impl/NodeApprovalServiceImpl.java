@@ -211,7 +211,8 @@ public class NodeApprovalServiceImpl implements NodeApprovalService {
     private void applyScope(QueryWrapper<NodeApproval> wrapper,
                             CurrentUser.Principal user, Long tenderId) {
         long roleId = user.roleId() == null ? -1L : user.roleId();
-        if (roleId == NodeApprovalRoles.ROLE_CONSTRUCTION) {
+        if (roleId == NodeApprovalRoles.ROLE_CONSTRUCTION
+            || roleId == NodeApprovalRoles.ROLE_SUPERVISION) {
             if (user.tenderId() == null) {
                 throw new BizException("当前账号未绑定标段");
             }
@@ -220,8 +221,7 @@ public class NodeApprovalServiceImpl implements NodeApprovalService {
             }
             wrapper.eq("tender_id", user.tenderId());
         } else if (roleId == NodeApprovalRoles.ROLE_ADMIN
-            || roleId == NodeApprovalRoles.ROLE_OWNER
-            || roleId == NodeApprovalRoles.ROLE_SUPERVISION) {
+            || roleId == NodeApprovalRoles.ROLE_OWNER) {
             if (tenderId != null) {
                 wrapper.eq("tender_id", tenderId);
             }
@@ -231,14 +231,14 @@ public class NodeApprovalServiceImpl implements NodeApprovalService {
     }
 
     private void checkTenderScope(CurrentUser.Principal user, Long tenderId) {
-        if (user.roleId() != null && user.roleId() == NodeApprovalRoles.ROLE_CONSTRUCTION) {
+        if (user.roleId() != null && (user.roleId() == NodeApprovalRoles.ROLE_CONSTRUCTION
+            || user.roleId() == NodeApprovalRoles.ROLE_SUPERVISION)) {
             if (user.tenderId() == null || !user.tenderId().equals(tenderId)) {
                 throw new BizException("无权访问该标段");
             }
         } else if (user.roleId() == null
             || (user.roleId() != NodeApprovalRoles.ROLE_ADMIN
-            && user.roleId() != NodeApprovalRoles.ROLE_OWNER
-            && user.roleId() != NodeApprovalRoles.ROLE_SUPERVISION)) {
+            && user.roleId() != NodeApprovalRoles.ROLE_OWNER)) {
             throw new BizException("无权查看节点报验");
         }
     }

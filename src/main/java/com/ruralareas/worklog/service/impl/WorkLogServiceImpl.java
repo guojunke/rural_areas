@@ -85,8 +85,9 @@ public class WorkLogServiceImpl implements WorkLogService {
         if (status != null && !status.isBlank()) {
             wrapper.eq("status", status);
         }
-        if (tenderId != null) {
-            wrapper.eq("tender_id", tenderId);
+        Long scopedTenderId = scopedTenderId(user, tenderId);
+        if (scopedTenderId != null) {
+            wrapper.eq("tender_id", scopedTenderId);
         }
         wrapper.orderByDesc("last_submit_at").orderByDesc("id");
         IPage<WorkLog> page = mWorkLogMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
@@ -108,8 +109,9 @@ public class WorkLogServiceImpl implements WorkLogService {
         if (kind != null && !kind.isBlank()) {
             wrapper.eq("kind", kind);
         }
-        if (tenderId != null) {
-            wrapper.eq("tender_id", tenderId);
+        Long scopedTenderId = scopedTenderId(user, tenderId);
+        if (scopedTenderId != null) {
+            wrapper.eq("tender_id", scopedTenderId);
         }
         wrapper.orderByDesc("last_submit_at").orderByDesc("id");
         IPage<WorkLog> page = mWorkLogMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
@@ -265,28 +267,51 @@ public class WorkLogServiceImpl implements WorkLogService {
         result.put(WorkLogRoles.KIND_CONSTRUCTION, 0L);
         result.put(WorkLogRoles.KIND_SUPERVISION, 0L);
         long roleId = user.roleId() == null ? -1L : user.roleId();
+        // 施工单位、监理只统计本人绑定标段，避免未传标段时把其他标段算进来
+        Long tenderId = user.canViewAll() ? null : user.tenderId();
         if (roleId == WorkLogRoles.ROLE_OWNER) {
             result.put(WorkLogRoles.KIND_SUPERVISION,
-                count(WorkLogRoles.KIND_SUPERVISION, WorkLogRoles.STATUS_PENDING, null));
+                count(WorkLogRoles.KIND_SUPERVISION, WorkLogRoles.STATUS_PENDING, null, tenderId));
         } else if (roleId == WorkLogRoles.ROLE_SUPERVISION) {
-            result.put(WorkLogRoles.KIND_CONSTRUCTION,
-                count(WorkLogRoles.KIND_CONSTRUCTION, WorkLogRoles.STATUS_PENDING, null));
-            result.put(WorkLogRoles.KIND_SUPERVISION,
-                count(WorkLogRoles.KIND_SUPERVISION, WorkLogRoles.STATUS_REJECTED, user.userId()));
+            if (tenderId != null) {
+                result.put(WorkLogRoles.KIND_CONSTRUCTION,
+                    count(WorkLogRoles.KIND_CONSTRUCTION, WorkLogRoles.STATUS_PENDING, null, tenderId));
+                result.put(WorkLogRoles.KIND_SUPERVISION,
+                    count(WorkLogRoles.KIND_SUPERVISION, WorkLogRoles.STATUS_REJECTED, user.userId(), tenderId));
+            }
         } else if (roleId == WorkLogRoles.ROLE_CONSTRUCTION) {
-            result.put(WorkLogRoles.KIND_CONSTRUCTION,
-                count(WorkLogRoles.KIND_CONSTRUCTION, WorkLogRoles.STATUS_REJECTED, user.userId()));
+            if (tenderId != null) {
+                result.put(WorkLogRoles.KIND_CONSTRUCTION,
+                    count(WorkLogRoles.KIND_CONSTRUCTION, WorkLogRoles.STATUS_REJECTED, user.userId(), tenderId));
+            }
         }
         return result;
     }
 
-    private long count(String kind, String status, Long reporterId) {
+    private long count(String kind, String status, Long reporterId, Long tenderId) {
         QueryWrapper<WorkLog> wrapper = new QueryWrapper<>();
         wrapper.eq("kind", kind).eq("status", status);
         if (reporterId != null) {
             wrapper.eq("reporter_id", reporterId);
         }
+        if (tenderId != null) {
+            wrapper.eq("tender_id", tenderId);
+        }
         return mWorkLogMapper.selectCount(wrapper);
+    }
+
+    /** 非全量可见角色强制限定本人绑定标段，显式传参不一致时拒绝。 */
+    private Long scopedTenderId(CurrentUser.Principal user, Long requestedTenderId) {
+        if (user.canViewAll()) {
+            return requestedTenderId;
+        }
+        if (user.tenderId() == null) {
+            throw new BizException("当前账号未绑定标段");
+        }
+        if (requestedTenderId != null && !user.tenderId().equals(requestedTenderId)) {
+            throw new BizException("无权访问该标段");
+        }
+        return user.tenderId();
     }
 
     private PageResult<ListItemVo> toPage(IPage<WorkLog> page, boolean latestEntry) {

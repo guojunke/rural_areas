@@ -60,6 +60,8 @@ class AuthInterceptorSupervisorWriteTest {
         assertFalse(allowed(request("POST", "/api/nodeApproval/submit")));
         assertFalse(allowed(request("POST", "/api/nodeApproval/resubmit")));
         assertFalse(allowed(request("POST", "/api/project/add")));
+        assertFalse(allowed(request("POST", "/api/projectType/update")));
+        assertFalse(allowed(request("POST", "/api/projectType/uploadImages")));
     }
 
     private static MockHttpServletRequest request(String method, String uri) {

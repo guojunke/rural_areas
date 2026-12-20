@@ -36,14 +36,16 @@ public class AuthInterceptor implements HandlerInterceptor {
       "/api/supervisorNotice/review",
       "/api/nodeApproval/review");
 
-  /** 施工单位角色可执行的施工日志上报、通知单回复和节点报验上报写操作。 */
+  /** 施工单位角色可执行的施工日志上报、通知单回复、节点报验上报和工程量编辑/附件上传写操作。 */
   private static final Set<String> CONTRACTOR_ALLOWED_WRITES = Set.of(
       "/api/worklog/submit",
       "/api/worklog/resubmit",
       "/api/supervisorNotice/reply",
       "/api/supervisorNotice/resubmit",
       "/api/nodeApproval/submit",
-      "/api/nodeApproval/resubmit");
+      "/api/nodeApproval/resubmit",
+      "/api/projectType/update",
+      "/api/projectType/uploadImages");
 
   private final JwtService jwtService;
   private final SysUserService userService;

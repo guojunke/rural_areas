@@ -58,6 +58,12 @@ class AuthInterceptorContractorWriteTest {
     }
 
     @Test
+    void contractorCanEditProjectTypeAndUploadImages() throws Exception {
+        assertTrue(allowed(request("POST", "/api/projectType/update")));
+        assertTrue(allowed(request("POST", "/api/projectType/uploadImages")));
+    }
+
+    @Test
     void contractorCannotWriteSupervisorOnlyOrAdminEndpoints() throws Exception {
         assertFalse(allowed(request("POST", "/api/worklog/review")));
         assertFalse(allowed(request("POST", "/api/supervisorNotice/issue")));
@@ -65,6 +71,11 @@ class AuthInterceptorContractorWriteTest {
         assertFalse(allowed(request("POST", "/api/nodeApproval/review")));
         assertFalse(allowed(request("POST", "/api/user/delete")));
         assertFalse(allowed(request("POST", "/api/project/add")));
+        // 工程量只放开「编辑 + 上传附件」，新增/删除/删图/定位图标仍属管理类写操作。
+        assertFalse(allowed(request("POST", "/api/projectType/add")));
+        assertFalse(allowed(request("POST", "/api/projectType/delete")));
+        assertFalse(allowed(request("POST", "/api/projectType/deleteImage")));
+        assertFalse(allowed(request("POST", "/api/projectType/uploadPositionIcon")));
     }
 
     @Test
@@ -93,6 +104,21 @@ class AuthInterceptorContractorWriteTest {
         MockHttpServletResponse forbidden = new MockHttpServletResponse();
 
         assertFalse(interceptor.preHandle(request("POST", "/api/project/add"),
+            forbidden, new Object()));
+        assertTrue(forbidden.getContentAsString().contains("403"));
+    }
+
+    @Test
+    void preHandleAllowsProjectTypeEditAndImageUploadButForbidsAdd() throws Exception {
+        AuthInterceptor interceptor = interceptor();
+
+        assertTrue(interceptor.preHandle(request("POST", "/api/projectType/update"),
+            new MockHttpServletResponse(), new Object()));
+        assertTrue(interceptor.preHandle(request("POST", "/api/projectType/uploadImages"),
+            new MockHttpServletResponse(), new Object()));
+
+        MockHttpServletResponse forbidden = new MockHttpServletResponse();
+        assertFalse(interceptor.preHandle(request("POST", "/api/projectType/add"),
             forbidden, new Object()));
         assertTrue(forbidden.getContentAsString().contains("403"));
     }

@@ -71,10 +71,13 @@ public class SupervisorNoticeServiceImpl implements SupervisorNoticeService {
         CurrentUser.Principal user = NoticeRoles.requireUser();
         Long roleId = user.roleId();
         long unreadCount = 0L;
-        if (NoticeRoles.canReview(roleId)) {
-            unreadCount = count(NoticeRoles.STATUS_REPLIED);
-        } else if (NoticeRoles.canReply(roleId)) {
-            unreadCount = count(NoticeRoles.STATUS_PENDING);
+        Long tenderId = user.canViewAll() ? null : user.tenderId();
+        if (user.canViewAll() || tenderId != null) {
+            if (NoticeRoles.canReview(roleId)) {
+                unreadCount = count(NoticeRoles.STATUS_REPLIED, tenderId);
+            } else if (NoticeRoles.canReply(roleId)) {
+                unreadCount = count(NoticeRoles.STATUS_PENDING, tenderId);
+            }
         }
         return new PermissionVo(NoticeRoles.canIssue(roleId), NoticeRoles.canReply(roleId),
             NoticeRoles.canReview(roleId), NoticeRoles.canView(roleId), unreadCount);
@@ -88,8 +91,9 @@ public class SupervisorNoticeServiceImpl implements SupervisorNoticeService {
         if (status != null && !status.isBlank()) {
             wrapper.eq("status", status);
         }
-        if (tenderId != null) {
-            wrapper.eq("tender_id", tenderId);
+        Long scopedTenderId = scopedTenderId(user, tenderId);
+        if (scopedTenderId != null) {
+            wrapper.eq("tender_id", scopedTenderId);
         }
         wrapper.orderByDesc("last_submit_at").orderByDesc("id");
         return toPage(mNoticeMapper.selectPage(new Page<>(pageNum, pageSize), wrapper), false);
@@ -97,11 +101,13 @@ public class SupervisorNoticeServiceImpl implements SupervisorNoticeService {
 
     @Override
     public PageResult<ListItemVo> reviewList(Long tenderId, long pageNum, long pageSize) {
-        NoticeRoles.requireReviewer(NoticeRoles.requireUser().roleId());
+        CurrentUser.Principal user = NoticeRoles.requireUser();
+        NoticeRoles.requireReviewer(user.roleId());
         QueryWrapper<SupervisorNotice> wrapper = new QueryWrapper<>();
         wrapper.eq("status", NoticeRoles.STATUS_REPLIED);
-        if (tenderId != null) {
-            wrapper.eq("tender_id", tenderId);
+        Long scopedTenderId = scopedTenderId(user, tenderId);
+        if (scopedTenderId != null) {
+            wrapper.eq("tender_id", scopedTenderId);
         }
         wrapper.orderByDesc("last_submit_at").orderByDesc("id");
         return toPage(mNoticeMapper.selectPage(new Page<>(pageNum, pageSize), wrapper), true);
@@ -226,10 +232,27 @@ public class SupervisorNoticeServiceImpl implements SupervisorNoticeService {
         }
     }
 
-    private long count(String status) {
+    private long count(String status, Long tenderId) {
         QueryWrapper<SupervisorNotice> wrapper = new QueryWrapper<>();
         wrapper.eq("status", status);
+        if (tenderId != null) {
+            wrapper.eq("tender_id", tenderId);
+        }
         return mNoticeMapper.selectCount(wrapper);
+    }
+
+    /** 非全量可见角色强制限定本人绑定标段，显式传参不一致时拒绝。 */
+    private Long scopedTenderId(CurrentUser.Principal user, Long requestedTenderId) {
+        if (user.canViewAll()) {
+            return requestedTenderId;
+        }
+        if (user.tenderId() == null) {
+            throw new BizException("当前账号未绑定标段");
+        }
+        if (requestedTenderId != null && !user.tenderId().equals(requestedTenderId)) {
+            throw new BizException("无权访问该标段");
+        }
+        return user.tenderId();
     }
 
     private void checkVisible(SupervisorNotice notice, Long roleId) {

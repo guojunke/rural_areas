@@ -44,7 +44,7 @@ class MenuPermissionTest {
     void supervisorNoticePermissionHasRepliedUnreadCount() {
         SupervisorNoticeMapper mapper = mock(SupervisorNoticeMapper.class);
         when(mapper.selectCount(any())).thenReturn(6L);
-        CurrentUser.set(principal(40L, WorkLogRoles.ROLE_SUPERVISION));
+        CurrentUser.set(new Principal(40L, "tester", WorkLogRoles.ROLE_SUPERVISION, null, 100L));
 
         PermissionVo permission = new SupervisorNoticeServiceImpl(mapper, null, null).permissions();
 

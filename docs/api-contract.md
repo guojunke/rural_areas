@@ -76,9 +76,10 @@ pc 的删除是 `/api/user/delete/${id}` 路径参数，本系统改为请求体
 | --- | --- | --- | --- | --- |
 | 1 | 超级管理员 | 全部 | 可修改 | 可（含设置超管） |
 | 2 | 业主 | 全部 | 可修改 | 可（不可设置超管） |
-| 3 | 施工单位 | 仅本人绑定标段 | 只读（所有写请求被入口拦截） | 否 |
-| 4 | 监理 | 仅本人绑定标段 | 只读（所有写请求被入口拦截） | 否 |
+| 3 | 施工单位 | 仅本人绑定标段 | 仅白名单业务写操作（施工日志上报/重报、通知单回复/重报、节点报验上报/重报、工程量编辑 `/api/projectType/update` 与附件上传 `/api/projectType/uploadImages`） | 否 |
+| 4 | 监理 | 仅本人绑定标段 | 仅白名单业务写操作（监理日志上报/重报、施工日志审核、通知单发起/审核、节点报验审核） | 否 |
 
+只读角色的业务写操作白名单由 `AuthInterceptor` 的 `SUPERVISOR_ALLOWED_WRITES` / `CONTRACTOR_ALLOWED_WRITES` 维护，白名单外的写请求统一返回业务码 `403`；各模块 Service/Roles 会再按角色做一次校验。
 超管/业主无需绑定项目区；施工单位与监理必须绑定标段才能看到本标段数据，未绑定时列表为空。用户管理仅超管与业主可操作。
 现场影音与规范政策文件按原设计仍为全局模块，不挂标段；其余业务数据及附件下载均按标段隔离。
 
@@ -117,6 +118,8 @@ pc 的删除是 `/api/user/delete/${id}` 路径参数，本系统改为请求体
 | POST | `/api/projectType/deleteImage` | `{proTypeId, category:'environment'\|'drawing'\|'recheck', fileName}` | `null` |
 
 新增/编辑表单按工程类型显示不同字段：坝=名称+合同规格(米)；路=名称+合同规格(路宽,米)+工程量；桥=名称+桥宽(米)+桥长(米)；井/塘/绿化/其他=仅名称。所有类型均可填写经纬度（`dimension` 为经度、`longitude` 为纬度，沿用旧系统列名，均为选填字符串），并可上传多张环境图片、图纸图片和复验报告（文件或图片均可），附件落在 `file_attachment`，业务类型分别为 `project_type_environment` / `project_type_drawing` / `project_type_recheck`，无需新增数据库列。复验报告列表字段为 `recheckReportList`。
+
+`/api/projectType/update` 与 `/api/projectType/uploadImages` 已加入施工单位白名单：施工单位可编辑工程量并上传环境图片/图纸图片/复验报告；`/api/projectType/add`、`/api/projectType/delete`、`/api/projectType/deleteImage`、`/api/projectType/uploadPositionIcon` 以及监理角色仍按只读处理。白名单放行后，Service 层的 `ScopeFilter` 仍强制校验标段归属，施工单位只能操作本人绑定标段的数据。
 
 pc 的 `/projectType/update` 把整行数据混进 FormData 一起提交，本系统只接收表单自身字段，多余的行数据不再回传。
 上传接口的文件部件统一用**同名多部件 `files`**（不是 `files[]`，也不是 pc 的 `file0..fileN` / `file1..fileN`），后端对应 `@RequestParam("files") MultipartFile[] files`。

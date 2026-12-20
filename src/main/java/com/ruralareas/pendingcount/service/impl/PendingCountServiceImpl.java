@@ -172,7 +172,9 @@ public class PendingCountServiceImpl implements PendingCountService {
 
     private Long scopedTenderId(CurrentUser.Principal user, Long tenderId) {
         long roleId = user.roleId();
-        if (roleId == WorkLogRoles.ROLE_CONSTRUCTION) {
+        // 施工单位与监理均只能查看本人绑定标段，不能因未传 tenderId 退化成全量统计
+        if (roleId == WorkLogRoles.ROLE_CONSTRUCTION
+            || roleId == WorkLogRoles.ROLE_SUPERVISION) {
             if (user.tenderId() == null) {
                 throw new BizException("当前账号未绑定标段");
             }
@@ -182,8 +184,7 @@ public class PendingCountServiceImpl implements PendingCountService {
             return user.tenderId();
         }
         if (roleId == WorkLogRoles.ROLE_ADMIN
-            || roleId == WorkLogRoles.ROLE_OWNER
-            || roleId == WorkLogRoles.ROLE_SUPERVISION) {
+            || roleId == WorkLogRoles.ROLE_OWNER) {
             return tenderId;
         }
         throw new BizException("无权查询待处理数量");

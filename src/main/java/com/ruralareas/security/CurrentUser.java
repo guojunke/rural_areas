@@ -25,8 +25,8 @@ public final class CurrentUser {
    * <ul>
    *   <li>1 超级管理员：全量可见、可修改、可管理用户；</li>
    *   <li>2 业主：全量可见、可修改、可管理用户；</li>
-   *   <li>3 施工单位：仅本人绑定标段可见、只读不可修改；</li>
-   *   <li>4 监理：仅本人绑定标段可见、只读不可修改。</li>
+   *   <li>3 施工单位：仅本人绑定标段可见、仅白名单业务接口可写；</li>
+   *   <li>4 监理：仅本人绑定标段可见、仅白名单业务接口可写。</li>
    * </ul>
    */
   public record Principal(Long userId, String username, Long roleId, Long projectId, Long tenderId) {
@@ -52,7 +52,7 @@ public final class CurrentUser {
       return isSuperAdmin() || isOwner();
     }
 
-    /** 是否可修改数据：仅超管(1)与业主(2)；施工单位(3)、监理(4)整站只读。 */
+    /** 是否可修改数据（整站写入/管理类数据）：仅超管(1)与业主(2)；施工单位(3)、监理(4)仅在 AuthInterceptor 白名单内可写。 */
     public boolean canWrite() {
       return isSuperAdmin() || isOwner();
     }

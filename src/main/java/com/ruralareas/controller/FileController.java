@@ -8,8 +8,21 @@ import com.ruralareas.entity.TenderData;
 import com.ruralareas.mapper.NoticeMapper;
 import com.ruralareas.mapper.ProjectTypeMapper;
 import com.ruralareas.mapper.TenderDataMapper;
+import com.ruralareas.nodeapproval.entity.NodeApproval;
+import com.ruralareas.nodeapproval.mapper.NodeApprovalMapper;
+import com.ruralareas.nodeapproval.support.NodeApprovalAttachment;
 import com.ruralareas.support.FileStorage;
 import com.ruralareas.support.ScopeFilter;
+import com.ruralareas.supervisornotice.entity.SupervisorNotice;
+import com.ruralareas.supervisornotice.entity.SupervisorNoticeEntry;
+import com.ruralareas.supervisornotice.mapper.SupervisorNoticeEntryMapper;
+import com.ruralareas.supervisornotice.mapper.SupervisorNoticeMapper;
+import com.ruralareas.supervisornotice.support.NoticeAttachment;
+import com.ruralareas.worklog.entity.WorkLog;
+import com.ruralareas.worklog.entity.WorkLogEntry;
+import com.ruralareas.worklog.mapper.WorkLogEntryMapper;
+import com.ruralareas.worklog.mapper.WorkLogMapper;
+import com.ruralareas.worklog.support.WorkLogAttachment;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -27,13 +40,27 @@ public class FileController {
   private final NoticeMapper noticeMapper;
   private final TenderDataMapper tenderDataMapper;
   private final ProjectTypeMapper projectTypeMapper;
+  private final WorkLogEntryMapper workLogEntryMapper;
+  private final WorkLogMapper workLogMapper;
+  private final SupervisorNoticeEntryMapper noticeEntryMapper;
+  private final SupervisorNoticeMapper supervisorNoticeMapper;
+  private final NodeApprovalMapper nodeApprovalMapper;
 
   public FileController(FileStorage fileStorage, NoticeMapper noticeMapper,
-      TenderDataMapper tenderDataMapper, ProjectTypeMapper projectTypeMapper) {
+      TenderDataMapper tenderDataMapper, ProjectTypeMapper projectTypeMapper,
+      WorkLogEntryMapper workLogEntryMapper, WorkLogMapper workLogMapper,
+      SupervisorNoticeEntryMapper noticeEntryMapper,
+      SupervisorNoticeMapper supervisorNoticeMapper,
+      NodeApprovalMapper nodeApprovalMapper) {
     this.fileStorage = fileStorage;
     this.noticeMapper = noticeMapper;
     this.tenderDataMapper = tenderDataMapper;
     this.projectTypeMapper = projectTypeMapper;
+    this.workLogEntryMapper = workLogEntryMapper;
+    this.workLogMapper = workLogMapper;
+    this.noticeEntryMapper = noticeEntryMapper;
+    this.supervisorNoticeMapper = supervisorNoticeMapper;
+    this.nodeApprovalMapper = nodeApprovalMapper;
   }
 
   @GetMapping("/file/download")
@@ -78,6 +105,21 @@ public class FileController {
     } else if (FileAttachment.BIZ_TENDER_DATA.equals(type)) {
       TenderData data = tenderDataMapper.selectById(businessId);
       tenderId = data == null ? null : data.getTenderId();
+    } else if (WorkLogAttachment.BIZ_TYPE.equals(type)) {
+      // 日志附件挂在轮次 work_log_entry 上，标段取主表 work_log.tender_id。
+      WorkLogEntry entry = workLogEntryMapper.selectById(businessId);
+      WorkLog log = entry == null ? null : workLogMapper.selectById(entry.getLogId());
+      tenderId = log == null ? null : log.getTenderId();
+    } else if (NoticeAttachment.BIZ_TYPE.equals(type)) {
+      // 通知单附件挂在轮次 supervisor_notice_entry 上，标段取主表 supervisor_notice.tender_id。
+      SupervisorNoticeEntry entry = noticeEntryMapper.selectById(businessId);
+      SupervisorNotice notice = entry == null ? null
+          : supervisorNoticeMapper.selectById(entry.getNoticeId());
+      tenderId = notice == null ? null : notice.getTenderId();
+    } else if (NodeApprovalAttachment.BIZ_TYPE.equals(type)) {
+      // 节点报验每轮一行 node_approval，businessId 即该行 id，标段直接取 tender_id。
+      NodeApproval approval = nodeApprovalMapper.selectById(businessId);
+      tenderId = approval == null ? null : approval.getTenderId();
     } else if (FileAttachment.BIZ_PROJECT_TYPE_ICON.equals(type)
         || FileAttachment.BIZ_PROJECT_TYPE_ENVIRONMENT.equals(type)
         || FileAttachment.BIZ_PROJECT_TYPE_DRAWING.equals(type)

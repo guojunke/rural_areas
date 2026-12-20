@@ -37,7 +37,7 @@ class PendingCountServiceImplTest {
         when(workLogMapper.selectCount(any())).thenReturn(3L, 5L);
         when(noticeMapper.selectCount(any())).thenReturn(7L);
         when(nodeApprovalMapper.selectCount(any())).thenReturn(11L);
-        CurrentUser.set(principal(40L, WorkLogRoles.ROLE_SUPERVISION, null));
+        CurrentUser.set(principal(40L, WorkLogRoles.ROLE_SUPERVISION, 100L));
 
         PendingCountVo result = service(workLogMapper, noticeMapper, nodeApprovalMapper)
             .query(null, null);
@@ -48,6 +48,21 @@ class PendingCountServiceImplTest {
             PendingCountServiceImpl.MENU_SUPERVISOR_NOTICE, 7L,
             PendingCountServiceImpl.MENU_NODE_APPROVAL, 11L),
             result.counts());
+        ArgumentCaptor<QueryWrapper> workLogCaptor = ArgumentCaptor.forClass(QueryWrapper.class);
+        verify(workLogMapper, org.mockito.Mockito.times(2)).selectCount(workLogCaptor.capture());
+        for (QueryWrapper wrapper : workLogCaptor.getAllValues()) {
+            String sql = wrapper.getCustomSqlSegment();
+            assertTrue(sql.contains("tender_id"), sql);
+        }
+    }
+
+    @Test
+    void supervisionCannotQueryAnotherTender() {
+        CurrentUser.set(principal(40L, WorkLogRoles.ROLE_SUPERVISION, 100L));
+
+        assertThrows(BizException.class,
+            () -> service(mock(WorkLogMapper.class), mock(SupervisorNoticeMapper.class),
+                mock(NodeApprovalMapper.class)).query(101L, null));
     }
 
     @Test

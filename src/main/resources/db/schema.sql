@@ -268,3 +268,18 @@ CREATE TABLE IF NOT EXISTS `file_attachment` (
   KEY `idx_biz` (`business_type`, `business_id`),
   KEY `idx_file_name` (`file_name`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '上传附件';
+
+-- ---------------------------------------------------------------------------
+-- 资金拨付：后台维护可上传的表格文件，app 端业主查看启用的一条
+-- 附件复用 file_attachment（business_type=fund_payment，business_id=本表 id）
+-- 删除为物理删除，同时清理附件记录与磁盘文件；表内有记录时全表有且只有一条 enabled=1
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `fund_payment` (
+  `id`           BIGINT       NOT NULL AUTO_INCREMENT,
+  `file_name`    VARCHAR(255) NOT NULL COMMENT '文件名称（上传时的原始文件名）',
+  `enabled`      TINYINT      NOT NULL DEFAULT 0 COMMENT '是否启用：1 启用 0 停用',
+  `gmt_create`   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `gmt_modified` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_fund_payment_enabled` (`enabled`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '资金拨付表';

@@ -141,6 +141,16 @@ public class FileStorage {
     throw new BizException("文件不存在");
   }
 
+  /** 按 file_attachment 记录里的相对路径直接读取文件，供需要精确到某条附件的接口使用。 */
+  public Resource loadByStoredPath(String storedPath) {
+    Path root = root();
+    Path resolved = storedPath == null ? null : resolveInside(root, storedPath);
+    if (resolved == null || !Files.isRegularFile(resolved)) {
+      throw new BizException("文件不存在");
+    }
+    return new FileSystemResource(resolved);
+  }
+
   /**
    * 按对外下载名查找附件字典记录，供下载接口做标段归属校验。
    * 同名文件以最新一条为准，与 {@link #loadByFileName(String)} 的解析顺序保持一致。

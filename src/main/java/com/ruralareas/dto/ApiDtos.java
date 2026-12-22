@@ -61,7 +61,13 @@ public final class ApiDtos {
       String company,
       String leader,
       String phone,
-      @Size(max = 1024) String description) {
+      @Size(max = 1024) String description,
+      @Size(max = 64) String category,
+      @Size(max = 64) String creditCode,
+      @Size(max = 64) String companyNature,
+      @Size(max = 255) String registeredAddress,
+      @Size(max = 64) String unitLeader,
+      @Size(max = 64) String unitLeaderPhone) {
   }
 
   public record TenderUpdateRequest(
@@ -71,7 +77,13 @@ public final class ApiDtos {
       String company,
       String leader,
       String phone,
-      @Size(max = 1024) String description) {
+      @Size(max = 1024) String description,
+      @Size(max = 64) String category,
+      @Size(max = 64) String creditCode,
+      @Size(max = 64) String companyNature,
+      @Size(max = 255) String registeredAddress,
+      @Size(max = 64) String unitLeader,
+      @Size(max = 64) String unitLeaderPhone) {
   }
 
   public record ProjectTypeRequest(

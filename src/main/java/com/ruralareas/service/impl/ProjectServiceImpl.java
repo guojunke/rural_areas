@@ -154,6 +154,12 @@ public class ProjectServiceImpl implements ProjectService {
     tender.setPhone(request.phone());
     // 标段描述复用已有 title 列，避免新增数据库列；对外 JSON 统一叫 description。
     tender.setTitle(request.description());
+    tender.setCategory(request.category());
+    tender.setCreditCode(request.creditCode());
+    tender.setCompanyNature(request.companyNature());
+    tender.setRegisteredAddress(request.registeredAddress());
+    tender.setUnitLeader(request.unitLeader());
+    tender.setUnitLeaderPhone(request.unitLeaderPhone());
     tenderMapper.insert(tender);
   }
 
@@ -170,7 +176,16 @@ public class ProjectServiceImpl implements ProjectService {
     tender.setCompany(request.company());
     tender.setLeader(request.leader());
     tender.setPhone(request.phone());
-    tender.setTitle(request.description());
+    // 标段描述已不在标段表单中展示，未传时保留库中原值。
+    if (request.description() != null) {
+      tender.setTitle(request.description());
+    }
+    tender.setCategory(request.category());
+    tender.setCreditCode(request.creditCode());
+    tender.setCompanyNature(request.companyNature());
+    tender.setRegisteredAddress(request.registeredAddress());
+    tender.setUnitLeader(request.unitLeader());
+    tender.setUnitLeaderPhone(request.unitLeaderPhone());
     tenderMapper.updateById(tender);
   }
 

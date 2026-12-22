@@ -68,20 +68,46 @@ CREATE TABLE IF NOT EXISTS `project` (
 -- 标段：pc 混用 proId / projectId，本表统一定名为 project_id
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `tender` (
-  `id`          BIGINT       NOT NULL AUTO_INCREMENT,
-  `tender_name` VARCHAR(128) NOT NULL COMMENT '标段名称',
-  `project_id`  BIGINT       NOT NULL COMMENT '所属项目区',
-  `company`     VARCHAR(128) DEFAULT NULL COMMENT '中标单位',
-  `leader`      VARCHAR(64)  DEFAULT NULL COMMENT '负责人',
-  `phone`       VARCHAR(32)  DEFAULT NULL COMMENT '负责人电话',
-  `standards`   VARCHAR(128) DEFAULT NULL,
-  `title`       VARCHAR(1024) DEFAULT NULL COMMENT '标段描述（对外 JSON 字段为 description）',
+  `id`                 BIGINT       NOT NULL AUTO_INCREMENT,
+  `tender_name`        VARCHAR(128) NOT NULL COMMENT '标段编号及名称',
+  `project_id`         BIGINT       NOT NULL COMMENT '所属项目区',
+  `company`            VARCHAR(128) DEFAULT NULL COMMENT '中标（成交）单位',
+  `leader`             VARCHAR(64)  DEFAULT NULL COMMENT '项目经理／总监理工程师',
+  `phone`              VARCHAR(32)  DEFAULT NULL COMMENT '项目经理／总监理工程师联系方式',
+  `standards`          VARCHAR(128) DEFAULT NULL,
+  `title`              VARCHAR(1024) DEFAULT NULL COMMENT '标段描述（对外 JSON 字段为 description）',
+  `category`           VARCHAR(64)  DEFAULT NULL COMMENT '标段类别',
+  `credit_code`        VARCHAR(64)  DEFAULT NULL COMMENT '统一社会信用代码',
+  `company_nature`     VARCHAR(64)  DEFAULT NULL COMMENT '单位性质',
+  `registered_address` VARCHAR(255) DEFAULT NULL COMMENT '单位注册地址',
+  `unit_leader`        VARCHAR(64)  DEFAULT NULL COMMENT '单位负责人',
+  `unit_leader_phone`  VARCHAR(64)  DEFAULT NULL COMMENT '单位负责人联系方式',
   `gmt_create`  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `gmt_modified` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   `is_deleted`  TINYINT  NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_tender_project` (`project_id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '标段';
+
+-- 已有库升级：tender 新增标段/中标单位扩展字段（MySQL 5.7 不支持 ADD COLUMN IF NOT EXISTS，按列判断幂等补列）
+SET @tender_col_exists = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'tender' AND COLUMN_NAME = 'category');
+SET @sql = IF(@tender_col_exists = 0, 'ALTER TABLE `tender` ADD COLUMN `category` VARCHAR(64) DEFAULT NULL COMMENT ''标段类别''', 'SET @tender_noop = 1');
+PREPARE tender_stmt FROM @sql; EXECUTE tender_stmt; DEALLOCATE PREPARE tender_stmt;
+SET @tender_col_exists = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'tender' AND COLUMN_NAME = 'credit_code');
+SET @sql = IF(@tender_col_exists = 0, 'ALTER TABLE `tender` ADD COLUMN `credit_code` VARCHAR(64) DEFAULT NULL COMMENT ''统一社会信用代码''', 'SET @tender_noop = 1');
+PREPARE tender_stmt FROM @sql; EXECUTE tender_stmt; DEALLOCATE PREPARE tender_stmt;
+SET @tender_col_exists = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'tender' AND COLUMN_NAME = 'company_nature');
+SET @sql = IF(@tender_col_exists = 0, 'ALTER TABLE `tender` ADD COLUMN `company_nature` VARCHAR(64) DEFAULT NULL COMMENT ''单位性质''', 'SET @tender_noop = 1');
+PREPARE tender_stmt FROM @sql; EXECUTE tender_stmt; DEALLOCATE PREPARE tender_stmt;
+SET @tender_col_exists = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'tender' AND COLUMN_NAME = 'registered_address');
+SET @sql = IF(@tender_col_exists = 0, 'ALTER TABLE `tender` ADD COLUMN `registered_address` VARCHAR(255) DEFAULT NULL COMMENT ''单位注册地址''', 'SET @tender_noop = 1');
+PREPARE tender_stmt FROM @sql; EXECUTE tender_stmt; DEALLOCATE PREPARE tender_stmt;
+SET @tender_col_exists = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'tender' AND COLUMN_NAME = 'unit_leader');
+SET @sql = IF(@tender_col_exists = 0, 'ALTER TABLE `tender` ADD COLUMN `unit_leader` VARCHAR(64) DEFAULT NULL COMMENT ''单位负责人''', 'SET @tender_noop = 1');
+PREPARE tender_stmt FROM @sql; EXECUTE tender_stmt; DEALLOCATE PREPARE tender_stmt;
+SET @tender_col_exists = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'tender' AND COLUMN_NAME = 'unit_leader_phone');
+SET @sql = IF(@tender_col_exists = 0, 'ALTER TABLE `tender` ADD COLUMN `unit_leader_phone` VARCHAR(64) DEFAULT NULL COMMENT ''单位负责人联系方式''', 'SET @tender_noop = 1');
+PREPARE tender_stmt FROM @sql; EXECUTE tender_stmt; DEALLOCATE PREPARE tender_stmt;
 
 -- ---------------------------------------------------------------------------
 -- 工程量：type 取工程类型枚举码 WELL/ROAD/BRIDGE/DAM/POOL/GREEN/ELEC/SMART/OTHER

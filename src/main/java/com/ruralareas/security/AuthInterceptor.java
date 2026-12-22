@@ -45,7 +45,8 @@ public class AuthInterceptor implements HandlerInterceptor {
       "/api/nodeApproval/submit",
       "/api/nodeApproval/resubmit",
       "/api/projectType/update",
-      "/api/projectType/uploadImages");
+      "/api/projectType/uploadImages",
+      "/api/progress/update");
 
   private final JwtService jwtService;
   private final SysUserService userService;

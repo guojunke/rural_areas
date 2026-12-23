@@ -130,7 +130,9 @@ public class FileController {
       // 资金拨付表格仅超管/业主可看，施工单位与监理无权访问（超管/业主已在上方放行）。
       throw new BizException("文件不存在或无权访问");
     } else if (FileAttachment.BIZ_VIDEO.equals(type)
-        || FileAttachment.BIZ_POLICY_DOCUMENT.equals(type)) {
+        || FileAttachment.BIZ_POLICY_DOCUMENT.equals(type)
+        || FileAttachment.BIZ_MEETING_MINUTES_IMAGE.equals(type)
+        || FileAttachment.BIZ_MEETING_MINUTES_FILE.equals(type)) {
       return;
     } else {
       throw new BizException("文件不存在或无权访问");

@@ -43,6 +43,12 @@ public class FileAttachment {
   /** 业务类型：资金拨付表格。 */
   public static final String BIZ_FUND_PAYMENT = "fund_payment";
 
+  /** 业务类型：会议纪要图片。 */
+  public static final String BIZ_MEETING_MINUTES_IMAGE = "meeting_minutes_image";
+
+  /** 业务类型：会议纪要文件附件。 */
+  public static final String BIZ_MEETING_MINUTES_FILE = "meeting_minutes_file";
+
   @TableId(type = IdType.AUTO)
   private Long id;
 

@@ -40,6 +40,9 @@ public class FileAttachment {
   /** 业务类型：工程量复验报告（文件或图片）。 */
   public static final String BIZ_PROJECT_TYPE_RECHECK = "project_type_recheck";
 
+  /** 业务类型：资金拨付表格。 */
+  public static final String BIZ_FUND_PAYMENT = "fund_payment";
+
   @TableId(type = IdType.AUTO)
   private Long id;
 

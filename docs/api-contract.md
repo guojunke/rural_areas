@@ -87,7 +87,7 @@ pc 的删除是 `/api/user/delete/${id}` 路径参数，本系统改为请求体
 | 方法 | 路径 | 请求 | data |
 | --- | --- | --- | --- |
 | GET | `/api/project/getProjectList` | 无 | `[{id, projectName}]` |
-| GET | `/api/project/getBackendProjectIndex` | `{projectId?, tenderId?}` | `[{id, projectName, standards, title, company, leader, phone, tenderList:[{id, tenderName, company, leader, phone, standards, title, description, projectTypeList:[{id, name, standards, description, quantity, contractPrice, type, typeName, dimension, longitude, environmentImageList, drawingImageList, recheckReportList}]}]}]` |
+| GET | `/api/project/getBackendProjectIndex` | `{projectId?, tenderId?}` | `[{id, projectName, standards, title, company, leader, phone, tenderList:[{id, tenderName, category, company, creditCode, companyNature, registeredAddress, unitLeader, unitLeaderPhone, leader, phone, standards, title, description, projectTypeList:[{id, name, standards, description, quantity, contractPrice, type, typeName, dimension, longitude, environmentImageList, drawingImageList, recheckReportList}]}]}]` |
 | POST | `/api/project/add` | `{projectName}` | `null` |
 | POST | `/api/project/update` | `{id, projectName}` | `null` |
 | POST | `/api/project/delete` | `{id}` | `null` |
@@ -97,12 +97,12 @@ pc 的删除是 `/api/user/delete/${id}` 路径参数，本系统改为请求体
 ### 2.3 标段 `tender`
 | 方法 | 路径 | 请求 | data |
 | --- | --- | --- | --- |
-| GET | `/api/tender/getTendersList` | `{projectId?}` | `[{id, tenderName, projectId, company, leader, phone, standards, title, description, projectTypeList}]` |
-| POST | `/api/tender/add` | `{tenderName, projectId, company, leader, phone, description}` | `null` |
-| POST | `/api/tender/update` | `{id, tenderName, projectId, company, leader, phone, description}` | `null` |
+| GET | `/api/tender/getTendersList` | `{projectId?}` | `[{id, tenderName, projectId, category, company, creditCode, companyNature, registeredAddress, unitLeader, unitLeaderPhone, leader, phone, standards, title, description, projectTypeList}]` |
+| POST | `/api/tender/add` | `{tenderName, projectId, category, company, creditCode, companyNature, registeredAddress, unitLeader, unitLeaderPhone, leader, phone, description}` | `null` |
+| POST | `/api/tender/update` | `{id, tenderName, projectId, category, company, creditCode, companyNature, registeredAddress, unitLeader, unitLeaderPhone, leader, phone, description}` | `null` |
 | POST | `/api/tender/delete` | `{id}` | `null` |
 
-界面字段：`leader` 显示为“项目经理”，`phone` 显示为“项目经理电话”，`description` 显示为“标段描述”；描述落库复用 `tender.title` 列，无需新增数据库列。
+界面字段（已确定）：`category` 标段类别、`tenderName` 标段编号及名称、`company` 中标（成交）单位、`creditCode` 统一社会信用代码、`companyNature` 单位性质、`registeredAddress` 单位注册地址、`unitLeader` 单位负责人、`unitLeaderPhone` 单位负责人联系方式、`leader` 项目经理／总监理工程师、`phone` 项目经理／总监理工程师联系方式。已有的 `tender_name`/`company`/`leader`/`phone`/`title` 列不做调整，新增 `category`/`credit_code`/`company_nature`/`registered_address`/`unit_leader`/`unit_leader_phone` 六列（见 `schema.sql` 内幂等补列语句）。`description` 仍兼容保留，落库复用 `tender.title` 列；编辑时未传 `description` 则保留原值。
 
 ### 2.4 工程量 `projectType`
 | 方法 | 路径 | 请求 | data |

@@ -184,8 +184,8 @@ public class PrintServiceImpl implements PrintService {
 
     private List<RawRecord> collectNotices(CurrentUser.Principal user, LocalDateTime start,
                                            LocalDateTime end, Long onlyId) {
-        // 超管可查看全部状态；其余角色复用通知单模块的可见状态规则。
-        List<String> statuses = user.isSuperAdmin() ? null
+        // 超管与业主可查看全部状态；其余角色复用通知单模块的可见状态规则。
+        List<String> statuses = user.isSuperAdmin() || user.isOwner() ? null
             : NoticeRoles.visibleStatuses(user.roleId());
         if (statuses == null) {
             statuses = List.of(NoticeRoles.STATUS_PENDING, NoticeRoles.STATUS_REPLIED,
@@ -315,9 +315,9 @@ public class PrintServiceImpl implements PrintService {
         return rows;
     }
 
-    /** 与 WorkLogServiceImpl.applyVisibility 一致的数据可见范围。 */
+    /** 资料打印的日志可见范围：超管与业主看全部，其余角色沿用日志模块规则。 */
     private void applyLogVisibility(QueryWrapper<WorkLog> wrapper, CurrentUser.Principal user) {
-        if (user.isSuperAdmin()) {
+        if (user.isSuperAdmin() || user.isOwner()) {
             return;
         }
         long roleId = user.roleId() == null ? -1L : user.roleId();
@@ -327,16 +327,6 @@ public class PrintServiceImpl implements PrintService {
             wrapper.and(item -> item.eq("kind", WorkLogRoles.KIND_CONSTRUCTION)
                 .or()
                 .eq("kind", WorkLogRoles.KIND_SUPERVISION).eq("reporter_id", user.userId()));
-        } else if (roleId == WorkLogRoles.ROLE_OWNER) {
-            List<String> reviewKinds = WorkLogRoles.reviewKinds(roleId);
-            wrapper.and(item -> {
-                item.eq("status", WorkLogRoles.STATUS_APPROVED);
-                if (!reviewKinds.isEmpty()) {
-                    item.or(nested -> nested
-                        .eq("status", WorkLogRoles.STATUS_PENDING)
-                        .in("kind", reviewKinds));
-                }
-            });
         } else {
             throw new BizException("无权查看该日志");
         }

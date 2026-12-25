@@ -45,7 +45,7 @@ public final class PrintVos {
      * @param id 业务主键
      * @param title 标题（日志类为自动生成的编号标题）
      * @param date 最近提交时间
-     * @param content 首轮内容摘要
+     * @param content 全部轮次内容（按轮次正序以分号连接）
      * @param person 填报/发起人
      * @param status 状态
      * @param tenderId 标段 id
@@ -55,7 +55,7 @@ public final class PrintVos {
      * @param proTypeId 工程量 id
      * @param proQuantityName 工程量名称
      * @param imageCount 图片总数
-     * @param images 首轮图片
+     * @param images 全部轮次图片
      */
     public record PrintRecordVo(String key, String category, String categoryName, Long id, String title,
                                 String date, String content, String person, String status,

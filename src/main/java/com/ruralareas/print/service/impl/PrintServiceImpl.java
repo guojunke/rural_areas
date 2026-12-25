@@ -217,23 +217,25 @@ public class PrintServiceImpl implements PrintService {
 
         List<Long> entryIds = new ArrayList<>();
         for (SupervisorNotice notice : notices) {
-            List<SupervisorNoticeEntry> entries = entryMap.getOrDefault(notice.getId(), List.of());
-            if (!entries.isEmpty()) {
-                entryIds.add(entries.get(0).getId());
+            for (SupervisorNoticeEntry entry : entryMap.getOrDefault(notice.getId(), List.of())) {
+                entryIds.add(entry.getId());
             }
         }
-        Map<Long, List<ImageVo>> firstImages = images(NoticeAttachment.BIZ_TYPE, entryIds);
+        Map<Long, List<ImageVo>> entryImages = images(NoticeAttachment.BIZ_TYPE, entryIds);
 
         List<RawRecord> rows = new ArrayList<>();
         for (SupervisorNotice notice : notices) {
             List<SupervisorNoticeEntry> entries = entryMap.getOrDefault(notice.getId(), List.of());
-            SupervisorNoticeEntry first = entries.isEmpty() ? null : entries.get(0);
-            String content = first == null ? "" : nullToEmpty(first.getContent());
-            List<ImageVo> images = first == null ? List.of()
-                : firstImages.getOrDefault(first.getId(), List.of());
+            List<String> contents = new ArrayList<>();
+            List<ImageVo> images = new ArrayList<>();
+            for (SupervisorNoticeEntry entry : entries) {
+                contents.add(entry.getContent());
+                images.addAll(entryImages.getOrDefault(entry.getId(), List.of()));
+            }
             PrintRecordVo record = new PrintRecordVo(
                 CATEGORY_NOTICE + ":" + notice.getId(), CATEGORY_NOTICE, "监理通知单", notice.getId(),
-                nullToEmpty(notice.getTitle()), NoticeRoles.format(notice.getLastSubmitAt()), content,
+                nullToEmpty(notice.getTitle()), NoticeRoles.format(notice.getLastSubmitAt()),
+                joinContents(contents),
                 nullToEmpty(notice.getIssuerName()), nullToEmpty(notice.getStatus()),
                 0, "", "", "", null, "",
                 sumImages(entries, NoticeAttachment.BIZ_TYPE), images);
@@ -279,27 +281,28 @@ public class PrintServiceImpl implements PrintService {
 
         List<Long> entryIds = new ArrayList<>();
         for (WorkLog log : logs) {
-            List<WorkLogEntry> entries = entryMap.getOrDefault(log.getId(), List.of());
-            if (!entries.isEmpty()) {
-                entryIds.add(entries.get(0).getId());
+            for (WorkLogEntry entry : entryMap.getOrDefault(log.getId(), List.of())) {
+                entryIds.add(entry.getId());
             }
         }
-        Map<Long, List<ImageVo>> firstImages = images(WorkLogAttachment.BIZ_TYPE, entryIds);
+        Map<Long, List<ImageVo>> entryImages = images(WorkLogAttachment.BIZ_TYPE, entryIds);
 
         List<RawRecord> rows = new ArrayList<>();
         for (WorkLog log : logs) {
             List<WorkLogEntry> entries = entryMap.getOrDefault(log.getId(), List.of());
-            WorkLogEntry first = entries.isEmpty() ? null : entries.get(0);
-            String content = first == null ? "" : nullToEmpty(first.getContent());
-            List<ImageVo> images = first == null ? List.of()
-                : firstImages.getOrDefault(first.getId(), List.of());
+            List<String> contents = new ArrayList<>();
+            List<ImageVo> images = new ArrayList<>();
+            for (WorkLogEntry entry : entries) {
+                contents.add(entry.getContent());
+                images.addAll(entryImages.getOrDefault(entry.getId(), List.of()));
+            }
             boolean supervision = WorkLogRoles.KIND_SUPERVISION.equals(log.getKind());
             String categoryName = supervision ? "监理日志" : "施工日志";
             String kind = supervision ? CATEGORY_SUPERVISION : CATEGORY_CONSTRUCTION;
             String title = categoryName + " 第" + (log.getSerialNo() == null ? 0 : log.getSerialNo()) + "号";
             PrintRecordVo record = new PrintRecordVo(
                 kind + ":" + log.getId(), kind, categoryName, log.getId(), title,
-                WorkLogRoles.format(log.getLastSubmitAt()), content,
+                WorkLogRoles.format(log.getLastSubmitAt()), joinContents(contents),
                 nullToEmpty(log.getReporterName()), nullToEmpty(log.getStatus()),
                 0, "", "", "", null, "",
                 sumImages(entries, WorkLogAttachment.BIZ_TYPE), images);
@@ -452,5 +455,16 @@ public class PrintServiceImpl implements PrintService {
 
     private String nullToEmpty(String value) {
         return value == null ? "" : value;
+    }
+
+    /** 合并全部轮次内容，按轮次正序以分号连接，避免只展示首轮导致更新内容丢失。 */
+    private String joinContents(List<String> contents) {
+        List<String> parts = new ArrayList<>();
+        for (String content : contents) {
+            if (content != null && !content.isBlank()) {
+                parts.add(content.trim());
+            }
+        }
+        return String.join("；", parts);
     }
 }

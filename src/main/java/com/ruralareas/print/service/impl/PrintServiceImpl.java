@@ -217,28 +217,27 @@ public class PrintServiceImpl implements PrintService {
 
         List<Long> entryIds = new ArrayList<>();
         for (SupervisorNotice notice : notices) {
-            for (SupervisorNoticeEntry entry : entryMap.getOrDefault(notice.getId(), List.of())) {
-                entryIds.add(entry.getId());
+            List<SupervisorNoticeEntry> entries = entryMap.getOrDefault(notice.getId(), List.of());
+            if (!entries.isEmpty()) {
+                // 列表每个单子只展示最新一轮数据
+                entryIds.add(entries.get(entries.size() - 1).getId());
             }
         }
-        Map<Long, List<ImageVo>> entryImages = images(NoticeAttachment.BIZ_TYPE, entryIds);
+        Map<Long, List<ImageVo>> latestImages = images(NoticeAttachment.BIZ_TYPE, entryIds);
 
         List<RawRecord> rows = new ArrayList<>();
         for (SupervisorNotice notice : notices) {
             List<SupervisorNoticeEntry> entries = entryMap.getOrDefault(notice.getId(), List.of());
-            List<String> contents = new ArrayList<>();
-            List<ImageVo> images = new ArrayList<>();
-            for (SupervisorNoticeEntry entry : entries) {
-                contents.add(entry.getContent());
-                images.addAll(entryImages.getOrDefault(entry.getId(), List.of()));
-            }
+            SupervisorNoticeEntry latest = entries.isEmpty() ? null : entries.get(entries.size() - 1);
+            String content = latest == null ? "" : nullToEmpty(latest.getContent());
+            List<ImageVo> images = latest == null ? List.of()
+                : latestImages.getOrDefault(latest.getId(), List.of());
             PrintRecordVo record = new PrintRecordVo(
                 CATEGORY_NOTICE + ":" + notice.getId(), CATEGORY_NOTICE, "监理通知单", notice.getId(),
-                nullToEmpty(notice.getTitle()), NoticeRoles.format(notice.getLastSubmitAt()),
-                joinContents(contents),
+                nullToEmpty(notice.getTitle()), NoticeRoles.format(notice.getLastSubmitAt()), content,
                 nullToEmpty(notice.getIssuerName()), nullToEmpty(notice.getStatus()),
                 0, "", "", "", null, "",
-                sumImages(entries, NoticeAttachment.BIZ_TYPE), images);
+                images.size(), images);
             DocRecordVo document = new DocRecordVo("监理通知单", nullToEmpty(notice.getTitle()),
                 nullToEmpty(notice.getIssuerName()), NoticeRoles.format(notice.getLastSubmitAt()),
                 "", "", "", noticeEntries(entries, NoticeAttachment.BIZ_TYPE));
@@ -281,31 +280,31 @@ public class PrintServiceImpl implements PrintService {
 
         List<Long> entryIds = new ArrayList<>();
         for (WorkLog log : logs) {
-            for (WorkLogEntry entry : entryMap.getOrDefault(log.getId(), List.of())) {
-                entryIds.add(entry.getId());
+            List<WorkLogEntry> entries = entryMap.getOrDefault(log.getId(), List.of());
+            if (!entries.isEmpty()) {
+                // 列表每个单子只展示最新一轮数据
+                entryIds.add(entries.get(entries.size() - 1).getId());
             }
         }
-        Map<Long, List<ImageVo>> entryImages = images(WorkLogAttachment.BIZ_TYPE, entryIds);
+        Map<Long, List<ImageVo>> latestImages = images(WorkLogAttachment.BIZ_TYPE, entryIds);
 
         List<RawRecord> rows = new ArrayList<>();
         for (WorkLog log : logs) {
             List<WorkLogEntry> entries = entryMap.getOrDefault(log.getId(), List.of());
-            List<String> contents = new ArrayList<>();
-            List<ImageVo> images = new ArrayList<>();
-            for (WorkLogEntry entry : entries) {
-                contents.add(entry.getContent());
-                images.addAll(entryImages.getOrDefault(entry.getId(), List.of()));
-            }
+            WorkLogEntry latest = entries.isEmpty() ? null : entries.get(entries.size() - 1);
+            String content = latest == null ? "" : nullToEmpty(latest.getContent());
+            List<ImageVo> images = latest == null ? List.of()
+                : latestImages.getOrDefault(latest.getId(), List.of());
             boolean supervision = WorkLogRoles.KIND_SUPERVISION.equals(log.getKind());
             String categoryName = supervision ? "监理日志" : "施工日志";
             String kind = supervision ? CATEGORY_SUPERVISION : CATEGORY_CONSTRUCTION;
             String title = categoryName + " 第" + (log.getSerialNo() == null ? 0 : log.getSerialNo()) + "号";
             PrintRecordVo record = new PrintRecordVo(
                 kind + ":" + log.getId(), kind, categoryName, log.getId(), title,
-                WorkLogRoles.format(log.getLastSubmitAt()), joinContents(contents),
+                WorkLogRoles.format(log.getLastSubmitAt()), content,
                 nullToEmpty(log.getReporterName()), nullToEmpty(log.getStatus()),
                 0, "", "", "", null, "",
-                sumImages(entries, WorkLogAttachment.BIZ_TYPE), images);
+                images.size(), images);
             DocRecordVo document = new DocRecordVo(categoryName, title,
                 nullToEmpty(log.getReporterName()), WorkLogRoles.format(log.getLastSubmitAt()),
                 "", "", "", workLogEntries(entries, WorkLogAttachment.BIZ_TYPE));
@@ -388,20 +387,6 @@ public class PrintServiceImpl implements PrintService {
         return result;
     }
 
-    private int sumImages(List<?> entries, String bizType) {
-        List<Long> ids = new ArrayList<>();
-        if (bizType.equals(NoticeAttachment.BIZ_TYPE)) {
-            for (Object item : entries) {
-                ids.add(((SupervisorNoticeEntry) item).getId());
-            }
-        } else {
-            for (Object item : entries) {
-                ids.add(((WorkLogEntry) item).getId());
-            }
-        }
-        return fileNames(bizType, ids).values().stream().mapToInt(List::size).sum();
-    }
-
     private Map<Long, List<String>> fileNames(String bizType, List<Long> ids) {
         if (ids.isEmpty()) {
             return Map.of();
@@ -445,16 +430,5 @@ public class PrintServiceImpl implements PrintService {
 
     private String nullToEmpty(String value) {
         return value == null ? "" : value;
-    }
-
-    /** 合并全部轮次内容，按轮次正序以分号连接，避免只展示首轮导致更新内容丢失。 */
-    private String joinContents(List<String> contents) {
-        List<String> parts = new ArrayList<>();
-        for (String content : contents) {
-            if (content != null && !content.isBlank()) {
-                parts.add(content.trim());
-            }
-        }
-        return String.join("；", parts);
     }
 }

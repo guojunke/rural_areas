@@ -132,7 +132,8 @@ public class FileController {
     } else if (FileAttachment.BIZ_VIDEO.equals(type)
         || FileAttachment.BIZ_POLICY_DOCUMENT.equals(type)
         || FileAttachment.BIZ_MEETING_MINUTES_IMAGE.equals(type)
-        || FileAttachment.BIZ_MEETING_MINUTES_FILE.equals(type)) {
+        || FileAttachment.BIZ_MEETING_MINUTES_FILE.equals(type)
+        || FileAttachment.BIZ_MILESTONE_IMAGE.equals(type)) {
       return;
     } else {
       throw new BizException("文件不存在或无权访问");

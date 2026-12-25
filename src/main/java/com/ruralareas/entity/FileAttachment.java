@@ -49,6 +49,9 @@ public class FileAttachment {
   /** 业务类型：会议纪要文件附件。 */
   public static final String BIZ_MEETING_MINUTES_FILE = "meeting_minutes_file";
 
+  /** 业务类型：里程碑图片。 */
+  public static final String BIZ_MILESTONE_IMAGE = "milestone_image";
+
   @TableId(type = IdType.AUTO)
   private Long id;
 
